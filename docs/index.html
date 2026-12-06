@@ -109,6 +109,17 @@ h2 .gray{color:#8a8a90}
 .netlab{font:600 15px ui-monospace,Menlo,monospace;fill:#ededed}
 .netsub{font:11px ui-monospace,Menlo,monospace;fill:#5c5c63}
 @media (prefers-reduced-motion: reduce){.flowlane{animation:none}}
+@media (max-width:760px){
+  .statcards{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:28px}
+  .scard .sv{font-size:26px}
+  .sheet{padding:32px 18px 26px}
+  .dial{padding:36px 18px 28px}
+  .rings{grid-template-columns:1fr;gap:36px}
+  .pbars{height:170px;gap:5px}
+  .pbin{gap:2px}
+  .pbar{width:9px}
+  .steps .step{grid-template-columns:1fr;gap:8px}
+}
 /* deploy */
 .steps{margin-top:64px;border-top:1px solid var(--line)}
 .step{display:grid;grid-template-columns:120px 1fr;gap:24px;padding:34px 0;border-bottom:1px solid var(--line)}
