@@ -204,6 +204,7 @@ section.rlog{padding-top:56px}
   <p class="sub2">What we ran, what broke, what we fixed. Newest first. Full eval harness and raw data in the repo.</p>
 
   <div class="ridx rev">
+    <a href="#r-config"><span class="d">2026-12-07</span><span class="t">Architecture pass - central config, isolated test artifacts</span><span class="n">suite still 15/15</span></a>
     <a href="#r-v6"><span class="d">2026-12-07</span><span class="t">Model v6 - retrained on evasion-augmented data, clean-login fix baked in</span><span class="n">gate numbers inside</span></a>
     <a href="#r-evasion"><span class="d">2026-12-07</span><span class="t">Evasion corpus expanded - 396 attack variants, all caught</span><span class="n">per-class rates inside</span></a>
     <a href="#r-engineering"><span class="d">2026-12-07</span><span class="t">Engineering pass - proxy correctness, load benchmark, CI</span><span class="n">15/15 tests inside</span></a>
@@ -211,7 +212,20 @@ section.rlog{padding-top:56px}
     <a href="#r-livetrial"><span class="d">2026-12-06</span><span class="t">Live trial - real login, real database, enforce mode</span><span class="n">request log inside</span></a>
   </div>
 
-<div class="frame rev" id="r-v6">
+<div class="frame rev" id="r-config">
+    <div class="frame-bar"><span class="rdate">2026-12-07</span><span class="url">architecture pass - central config, isolated test artifacts</span></div>
+    <div class="frame-body">
+      <h3>Every knob in one file, and the test suite can no longer touch the real model.</h3>
+      <p class="rsub">All runtime configuration (model paths, upstream, threshold, mode, dashboard token, alerting, body cap, TLS) moves into a single documented <code>config.py</code> - the whole runtime surface is now visible in one file instead of scattered <code>os.environ.get</code> calls. Test runs redirect events, learning state and the adapted model into a temp dir, so running the suite can never dirty the shipped model again (a real issue we caught and fixed during this work). Modules now: <code>mundbyrd.py</code> (HTTP proxy + dashboard), <code>config.py</code> (configuration), <code>feats.py</code> (input normalization), <code>shield_rules.py</code> (rule layer), <code>monitor.py</code> (attention ranking), <code>tests/</code> (suite, evasion corpus, load benchmark), CI on every push.</p>
+      <div class="rchg head"><span>check</span><span class="v">before</span><span class="v">after</span><span></span></div>
+      <div class="rchg"><span class="p">test suite</span><span class="v">15/15</span><span class="v">15/15</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">evasion corpus</span><span class="v">396/396</span><span class="v">396/396</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">test-run side effects on repo files</span><span class="v bad">dirty model</span><span class="v good">none</span><span class="tag">fixed</span></div>
+    </div>
+    <div class="frame-foot">Commit 814ff01; harness: <code>python tests/run_tests.py</code>.</div>
+  </div>
+
+  <div class="frame rev" id="r-v6">
     <div class="frame-bar"><span class="rdate">2026-12-07</span><span class="url">model v6 - retrained on evasion-augmented data</span></div>
     <div class="frame-body">
       <h3>The brain gets a second generation. It only shipped because every gate passed.</h3>
