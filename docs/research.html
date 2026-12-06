@@ -202,12 +202,27 @@ section.rlog{padding-top:56px}
   <p class="sub2">What we ran, what broke, what we fixed. Newest first. Full eval harness and raw data in the repo.</p>
 
   <div class="ridx rev">
+    <a href="#r-evasion"><span class="d">2026-12-07</span><span class="t">Evasion corpus expanded - 396 attack variants, all caught</span><span class="n">per-class rates inside</span></a>
     <a href="#r-engineering"><span class="d">2026-12-07</span><span class="t">Engineering pass - proxy correctness, load benchmark, CI</span><span class="n">15/15 tests inside</span></a>
     <a href="#r-tuning"><span class="d">2026-12-07</span><span class="t">Model tuning - the clean-login false alarm</span><span class="n">benchmarks inside</span></a>
     <a href="#r-livetrial"><span class="d">2026-12-06</span><span class="t">Live trial - real login, real database, enforce mode</span><span class="n">request log inside</span></a>
   </div>
 
-<div class="frame rev" id="r-engineering">
+<div class="frame rev" id="r-evasion">
+    <div class="frame-bar"><span class="rdate">2026-12-07</span><span class="url">evasion corpus expanded - 396 attack variants, all caught</span></div>
+    <div class="frame-body">
+      <h3>We threw the standard WAF-bypass playbook at it. 396/396 detected.</h3>
+      <p class="rsub">The evasion harness (<code>tests/evasion_eval.py</code>) grows from 242 to 396 cases: 22 base attacks (SQLi, XSS, traversal, command injection, SSRF, JNDI, SSTI, XXE) &times; 16 transforms - now including MySQL versioned comments (<code>/*!UNION*/</code>), overlong UTF-8 slashes (<code>%c0%af</code>), CRLF appends, nested-placeholder JNDI (<code>${${lower:j}ndi:}</code>), and the same payloads placed in form and JSON bodies instead of the query string. Every class scores 22/22.</p>
+      <div class="rchg head"><span>evasion class</span><span class="v">detected</span><span class="v">total</span><span></span></div>
+      <div class="rchg"><span class="p">11 original transforms</span><span class="v good">242</span><span class="v">242</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">versioned comments / overlong UTF-8 / CRLF / nested JNDI / space-plus</span><span class="v good">110</span><span class="v">110</span><span class="tag">new</span></div>
+      <div class="rchg"><span class="p">form-body and JSON-body placement</span><span class="v good">44</span><span class="v">44</span><span class="tag">new</span></div>
+      <div class="rchg"><span class="p">overall</span><span class="v good">396/396</span><span class="v good">100%</span><span class="tag">CI-enforced</span></div>
+    </div>
+    <div class="frame-foot">Honest scope note: this corpus is self-written. It proves resistance to these transform classes, not to a human pentester. Commit 5db51b6.</div>
+  </div>
+
+  <div class="frame rev" id="r-engineering">
     <div class="frame-bar"><span class="rdate">2026-12-07</span><span class="url">engineering pass - proxy correctness, load benchmark, CI</span></div>
     <div class="frame-body">
       <h3>The proxy now speaks full HTTP, and every push is tested by CI.</h3>
