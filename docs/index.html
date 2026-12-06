@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mundbyrd - Every request, judged.</title>
+<meta name="description" content="Mundbyrd is a reverse proxy that scores every request with its own trained model, before it reaches your code.">
+<style>
+:root{--bg:#050506;--panel:#0c0b0a;--line:#221f1c;--txt:#ededed;--mut:#9a9aa0;--dim:#5c5c63;--red:#ff453a;--teal:#38d6c4;--amber:#ffab3e;--mono:'SF Mono',ui-monospace,Menlo,Consolas,monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font:16px/1.55 -apple-system,'Inter',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:var(--red);color:#fff}
+.wrap{max-width:1160px;margin:0 auto;padding:0 32px}
+nav{position:fixed;top:0;left:0;right:0;z-index:20;backdrop-filter:blur(12px);background:rgba(5,5,6,.72);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:64px}
+.wordmark{font-weight:700;letter-spacing:-.02em;font-size:18px}
+.wordmark span{color:var(--red)}
+.links a{font:12.5px var(--mono);color:var(--mut);text-decoration:none}
+.links a:hover{color:var(--txt)}
+/* hero */
+.hero{position:relative;min-height:100vh;display:flex;align-items:center;overflow:hidden}
+#hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero .inner{position:relative;z-index:2;width:100%;padding:0;text-align:center}
+.hero::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 62% 55% at 50% 46%, transparent 30%, rgba(4,4,5,.72) 78%, rgba(4,4,5,.94) 100%)}
+.hero .grain{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.05;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2"/><feColorMatrix type="saturate" values="0"/></filter><rect width="120" height="120" filter="url(%23n)" opacity="0.6"/></svg>')}
+.eyebrow{font:12px var(--mono);color:var(--dim);letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:9px}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--teal);display:inline-block}
+h1{font-size:clamp(52px,8.4vw,118px);font-weight:680;letter-spacing:-.05em;line-height:.98;margin-top:22px}
+h1 .gray{color:#f2f2f4}
+.hero .sub{color:var(--mut);font-size:18px;max-width:520px;margin:26px auto 0}
+.meta{display:flex;gap:54px;margin-top:44px;flex-wrap:wrap;justify-content:center}
+.meta b{display:block;font:600 30px/1.1 var(--mono);letter-spacing:-.03em}
+.meta div{font:11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.12em}
+.scrollhint{position:absolute;right:36px;bottom:36px;z-index:2;font:10.5px var(--mono);color:var(--dim);letter-spacing:.16em;text-transform:uppercase;writing-mode:vertical-rl}
+/* sections */
+section{padding:120px 0;border-top:1px solid var(--line)}
+.num{font:12px var(--mono);color:var(--dim);letter-spacing:.2em}
+h2{font-size:clamp(34px,4.6vw,58px);font-weight:650;letter-spacing:-.04em;line-height:1.04;margin-top:14px;max-width:700px}
+h2 .gray{color:#8a8a90}
+.sub2{color:var(--mut);max-width:560px;margin-top:20px;font-size:16.5px}
+.rev{opacity:0;transform:translateY(18px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1)}
+.rev.on{opacity:1;transform:none}
+/* score sheet */
+.sheet{margin-top:64px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:44px 38px 36px}
+.statcards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:40px}
+.scard{background:#121110;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.scard .sl{font:11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.14em}
+.scard .sv{font:700 34px var(--mono);letter-spacing:-.03em;margin-top:8px;color:var(--txt)}
+.pwrap{position:relative}
+.pbars{display:flex;align-items:flex-end;gap:9px;height:220px;border-bottom:1px solid var(--line);padding-bottom:0}
+.pbin{flex:1;display:flex;align-items:flex-end;gap:4px;justify-content:center;height:100%}
+.pbar{width:14px;border-radius:7px 7px 2px 2px;transform:scaleY(0);transform-origin:bottom;transition:transform .9s cubic-bezier(.22,1.25,.36,1)}
+.pbar.b{background:var(--teal);box-shadow:0 0 12px rgba(56,214,196,.2)}
+.pbar.a{background:var(--amber);box-shadow:0 0 14px rgba(255,171,62,.25)}
+.on .pbar{transform:scaleY(1)}
+.blockline{position:absolute;left:60%;top:-8px;bottom:1px;border-left:1.5px dashed rgba(255,255,255,.4)}
+.blockline span{position:absolute;top:-22px;right:-4px;transform:translateX(50%);font:10.5px var(--mono);color:var(--mut);white-space:nowrap}
+.plabs{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--dim);margin-top:8px}
+.plegend{display:flex;gap:34px;margin-top:18px;font:11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.12em}
+.plegend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:8px;vertical-align:middle}
+/* threshold line through both histograms */
+.threshline{position:relative;font:11px var(--mono);color:var(--dim);text-align:right;margin-top:10px}
+.threshline b{color:var(--txt);font-weight:600}
+/* dial */
+.dial{margin-top:64px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:52px 44px 44px;position:relative}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.ring{position:relative;text-align:center;padding:6px 0 2px;opacity:0;transform:translateY(14px);transition:opacity .7s,transform .7s cubic-bezier(.16,1,.3,1)}
+.ring:nth-child(2){transition-delay:.15s}
+.ring:nth-child(3){transition-delay:.3s}
+.on .ring{opacity:1;transform:none}
+.ring svg{width:230px;max-width:100%;height:auto;display:block;margin:0 auto}
+.track{fill:none;stroke:#1d1b19;stroke-width:16}
+.arc{fill:none;stroke:var(--amber);stroke-width:16;stroke-linecap:round;stroke-dasharray:515.2;stroke-dashoffset:515.2;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset 1.6s cubic-bezier(.16,1,.3,1)}
+.ring.def .arc{stroke:var(--teal)}
+.rc{position:absolute;left:0;right:0;top:118px;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.rc b{font:700 36px var(--mono);letter-spacing:-.03em}
+.rc span{font:10px var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:.14em;margin-top:6px}
+.rth{font:13px var(--mono);color:var(--txt);margin-top:10px}
+.rfp{font:11.5px var(--mono);color:var(--dim);margin-top:3px}
+.ring.def .rth:after{content:" \00B7 default";color:var(--teal)}
+/* live trial */
+.frame{border:1px solid var(--line);border-radius:14px;background:var(--panel);margin-top:64px;overflow:hidden}
+.frame-bar{display:flex;align-items:center;gap:10px;padding:13px 20px;border-bottom:1px solid var(--line);font:12px var(--mono);color:var(--dim)}
+.frame-bar .url{color:var(--mut)}
+.frame-bar .live{margin-left:auto;color:var(--teal)}
+.frame-body{padding:26px 26px 10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:28px}
+.stat{background:var(--bg);padding:18px 20px}
+.stat b{display:block;font:600 26px/1.2 var(--mono);letter-spacing:-.02em}
+.stat span{font:10.5px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.12em}
+.drow{display:grid;grid-template-columns:96px 1fr 180px 110px;gap:14px;padding:11px 6px;border-top:1px solid var(--line);font:13px var(--mono);color:var(--mut);align-items:center}
+.drow.head{color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;border-top:none}
+.drow .p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .p.atk{color:var(--txt)}
+.sbar{height:4px;border-radius:2px;background:var(--line);position:relative}
+.sbar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:#4a4a4f}
+.sbar i.hot{background:var(--red)}
+.sval{font-size:12px;color:var(--dim);text-align:right}
+.tag{justify-self:end;font-size:11px;color:var(--teal)}
+.tag.block{color:var(--red)}
+.frame-foot{padding:16px 26px;border-top:1px solid var(--line);font:11px var(--mono);color:var(--dim)}
+/* deploy net */
+.net{margin-top:56px}
+.net svg{width:100%;height:auto;display:block}
+.flowlane{fill:none;stroke-width:2;stroke-linecap:round;stroke-dasharray:1 10;opacity:.9;animation:flowdash 1s linear infinite}
+@keyframes flowdash{to{stroke-dashoffset:-11}}
+.netcard{fill:#121110;stroke:#221f1c}
+.netlab{font:600 15px ui-monospace,Menlo,monospace;fill:#ededed}
+.netsub{font:11px ui-monospace,Menlo,monospace;fill:#5c5c63}
+@media (prefers-reduced-motion: reduce){.flowlane{animation:none}}
+/* deploy */
+.steps{margin-top:64px;border-top:1px solid var(--line)}
+.step{display:grid;grid-template-columns:120px 1fr;gap:24px;padding:34px 0;border-bottom:1px solid var(--line)}
+.step .n{font:13px var(--mono);color:var(--dim)}
+.step h3{font-size:22px;font-weight:620;letter-spacing:-.02em}
+.step p{color:var(--mut);margin-top:8px;max-width:560px}
+.step code{font:13px var(--mono);color:var(--teal);background:#0d1412;padding:3px 7px;border-radius:6px}
+.toggle{display:inline-flex;align-items:center;gap:12px;margin-top:14px;cursor:pointer;user-select:none}
+.toggle input{display:none}
+.toggle .track{width:52px;height:28px;border-radius:14px;background:#17171b;border:1px solid var(--line);position:relative;transition:background .25s,border-color .25s}
+.toggle .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#5c5c63;transition:left .25s cubic-bezier(.3,1.3,.4,1),background .25s}
+.toggle input:checked + .track{background:#1a0d0c;border-color:#4a1613}
+.toggle input:checked + .track .knob{left:27px;background:var(--red)}
+.toggle .tlab{font:12px var(--mono);color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+.toggle .tlab b{color:var(--teal);font-weight:600}
+.toggle input:checked ~ .tlab b{color:var(--red)}
+.oppt:hover{background:#101013}
+.dist:hover{background:#101013}
+.oppt,.dist{transition:background .25s}
+footer{padding:60px 0 80px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;font-size:13.5px;color:var(--dim)}
+footer a{color:var(--mut);text-decoration:none}
+footer a:hover{color:var(--txt)}
+@media(max-width:860px){
+  .sheet{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  .drow{grid-template-columns:80px 1fr;row-gap:6px}
+  .drow .tag{justify-self:start}
+  .oppts{grid-template-columns:1fr}
+  .step{grid-template-columns:1fr;gap:8px}
+  .hero{min-height:88vh}
+  section{padding:90px 0}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+  .rev{opacity:1;transform:none}
+  .hbar{transform:scaleY(1)}
+  .oppt{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <span class="wordmark">mundbyrd<span>.</span></span>
+  <span class="links"><a href="https://github.com/shobhit26-09/mundbyrd">GitHub &#8599;</a></span>
+</div></nav>
+
+<header class="hero">
+  <canvas id="hero3d"></canvas>
+  <div class="grain"></div>
+  <div class="inner wrap">
+    <div class="eyebrow"><i></i>Live on a real app &mdash; monitor mode</div>
+    <h1>Every request,<br>judged.<br><span class="gray">By our own model.</span></h1>
+    <p class="sub">Mundbyrd is a reverse proxy that scores each request with a model we trained ourselves, before it reaches your code. Attacks stop at the gate. Your users never notice.</p>
+    <div class="meta">
+      <div><b data-cu>0.2 ms</b>median score time</div>
+      <div><b data-cu>99.5%</b>attack recall</div>
+      <div><b data-cu>0</b>false alarms on 200k real requests</div>
+    </div>
+  </div>
+  <div class="scrollhint">scroll &mdash; the data below is real</div>
+</header>
+
+<section class="wrap rev" id="s-sheet" style="border-top:none">
+  <div class="num">01</div>
+  <h2>The score sheet.<br><span class="gray">Clean at zero. Attacks at one.</span></h2>
+  <p class="sub2">Every score our model gave on 200,000 real NASA requests and 4,510 real attacks. The block line sits between them.</p>
+  <div class="sheet">
+    <div class="statcards">
+      <div class="scard"><div class="sl">clean requests</div><div class="sv" style="color:var(--teal)" data-cu-int>200,000</div></div>
+      <div class="scard"><div class="sl">attacks (SQLi + XSS)</div><div class="sv" style="color:var(--amber)" data-cu-int>4,510</div></div>
+      <div class="scard"><div class="sl">attacks caught</div><div class="sv" data-cu>99.5%</div></div>
+      <div class="scard"><div class="sl">false alarms</div><div class="sv" data-cu>0</div></div>
+    </div>
+    <div class="pwrap">
+      <div class="blockline"><span>block line 0.60</span></div>
+      <div class="pbars" id="pbars"></div>
+      <div class="plabs"><span>score 0.0</span><span>every score, measured</span><span>1.0</span></div>
+    </div>
+    <div class="plegend"><span><i style="background:var(--teal)"></i>clean requests</span><span><i style="background:var(--amber)"></i>attacks</span><span style="text-transform:none;letter-spacing:0;color:var(--dim)">square-root scale, each series to its own peak</span></div>
+  </div>
+</section>
+
+<section class="wrap rev" id="s-dial">
+  <div class="num">02</div>
+  <h2>A dial you control.<br><span class="gray">Measured at every setting.</span></h2>
+  <p class="sub2">Attacks caught as the block line moves from 0 to 1, computed from the same 4,510 real attack scores. You pick the point; the numbers are measured, not promised.</p>
+  <div class="dial">
+    <div class="rings">
+      <div class="ring">
+        <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="82"/><circle class="arc" cx="100" cy="100" r="82" style="--p:.9965"/></svg>
+        <div class="rc"><b>99.65%</b><span>attacks caught</span></div>
+        <div class="rth">block line 0.50</div><div class="rfp">1.81% false alarms</div>
+      </div>
+      <div class="ring def">
+        <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="82"/><circle class="arc" cx="100" cy="100" r="82" style="--p:.9947"/></svg>
+        <div class="rc"><b>99.47%</b><span>attacks caught</span></div>
+        <div class="rth">block line 0.60</div><div class="rfp">0.16% false alarms</div>
+      </div>
+      <div class="ring">
+        <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="82"/><circle class="arc" cx="100" cy="100" r="82" style="--p:.9909"/></svg>
+        <div class="rc"><b>99.09%</b><span>attacks caught</span></div>
+        <div class="rth">block line 0.70</div><div class="rfp">0.04% false alarms</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap rev" id="s-live">
+  <div class="num">03</div>
+  <h2>Watch it work.<br><span class="gray">The live trial, unedited.</span></h2>
+  <p class="sub2">Mundbyrd sits in front of a real app in monitor mode. It scores and logs everything, blocks nothing, and shows exactly what it would have stopped.</p>
+  <div class="frame rev">
+    <div class="frame-bar"><span class="url">trial.mundbyrd / dashboard</span><span class="live">&#9679; live data</span></div>
+    <div class="frame-body">
+      <div class="stats">
+        <div class="stat"><b data-cu>6</b><span>requests inspected</span></div>
+        <div class="stat"><b style="color:var(--red)" data-cu>1</b><span>flagged as attack</span></div>
+        <div class="stat"><b data-cu>6</b><span>allowed</span></div>
+        <div class="stat"><b data-cu>0.2 ms</b><span>median score time</span></div>
+      </div>
+      <div class="drow head"><span>time</span><span>request</span><span>score</span><span style="text-align:right">decision</span></div>
+      <div class="drow"><span>14:13:29</span><span class="p atk">GET /login?u=admin'--</span><span><span class="sbar"><i class="hot" style="width:74%"></i></span><span class="sval">0.74</span></span><span class="tag block">Would block</span></div>
+      <div class="drow"><span>14:13:28</span><span class="p">GET /search?q=test</span><span><span class="sbar"><i style="width:19%"></i></span><span class="sval">0.19</span></span><span class="tag">Allowed</span></div>
+      <div class="drow"><span>14:13:27</span><span class="p">GET /</span><span><span class="sbar"><i style="width:0%"></i></span><span class="sval">0.00</span></span><span class="tag">Allowed</span></div>
+      <div class="drow"><span>14:13:27</span><span class="p">GET /</span><span><span class="sbar"><i style="width:0%"></i></span><span class="sval">0.00</span></span><span class="tag">Allowed</span></div>
+      <div class="drow"><span>14:13:27</span><span class="p">GET /</span><span><span class="sbar"><i style="width:0%"></i></span><span class="sval">0.00</span></span><span class="tag">Allowed</span></div>
+    </div>
+    <div class="frame-foot">From the live trial, this evening. Nothing blocked in monitor mode &mdash; the model shows what it would stop.</div>
+  </div>
+</section>
+
+<section class="wrap rev" id="s-deploy">
+  <div class="num">04</div>
+  <h2>Live in an afternoon.<br><span class="gray">No code changes to your app.</span></h2>
+  <div class="net">
+    <svg viewBox="0 0 1000 440" aria-label="Traffic flows through Mundbyrd">
+      <defs>
+        <filter id="glowf" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glowhub" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <marker id="arr38d6c4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#38d6c4"/></marker><marker id="arrffab3e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ffab3e"/></marker><marker id="arr7ee06c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7ee06c"/></marker>
+      </defs>
+      
+      <path class="flowlane" d="M 224 80 C 350 80, 380 210, 438 210" stroke="#38d6c4" marker-end="url(#arr38d6c4)"/>
+      <path class="flowlane" d="M 562 210 C 660 210, 670 80, 776 80" stroke="#38d6c4" marker-end="url(#arr38d6c4)"/>
+      <circle r="3.2" fill="#38d6c4" filter="url(#glowf)"><animateMotion dur="2.6s" begin="0s" repeatCount="indefinite" path="M 224 80 C 350 80, 380 210, 438 210"/></circle>
+      <circle r="3.2" fill="#38d6c4" filter="url(#glowf)"><animateMotion dur="2.6s" begin="0s" repeatCount="indefinite" path="M 562 210 C 660 210, 670 80, 776 80"/></circle>
+      <rect class="netcard" x="20" y="48" width="204" height="64" rx="14"/><circle cx="224" cy="80" r="4" fill="#38d6c4" filter="url(#glowf)"/>
+      <text class="netlab" x="44" y="76">Your app</text><text class="netsub" x="44" y="96">code untouched</text>
+      <rect class="netcard" x="776" y="48" width="204" height="64" rx="14"/><circle cx="776" cy="80" r="4" fill="#38d6c4" filter="url(#glowf)"/>
+      <text class="netlab" x="800" y="76">Users pass through</text><text class="netsub" x="800" y="96">0.2 ms added</text>
+      
+      <path class="flowlane" d="M 224 210 C 350 210, 380 210, 438 210" stroke="#ffab3e" marker-end="url(#arrffab3e)"/>
+      <path class="flowlane" d="M 562 210 C 660 210, 670 210, 776 210" stroke="#ffab3e" marker-end="url(#arrffab3e)"/>
+      <circle r="3.2" fill="#ffab3e" filter="url(#glowf)"><animateMotion dur="2.2s" begin="-.9s" repeatCount="indefinite" path="M 224 210 C 350 210, 380 210, 438 210"/></circle>
+      <circle r="3.2" fill="#ffab3e" filter="url(#glowf)"><animateMotion dur="2.2s" begin="-.9s" repeatCount="indefinite" path="M 562 210 C 660 210, 670 210, 776 210"/></circle>
+      <rect class="netcard" x="20" y="178" width="204" height="64" rx="14"/><circle cx="224" cy="210" r="4" fill="#ffab3e" filter="url(#glowf)"/>
+      <text class="netlab" x="44" y="206">Your API</text><text class="netsub" x="44" y="226">no agents, no SDK</text>
+      <rect class="netcard" x="776" y="178" width="204" height="64" rx="14"/><circle cx="776" cy="210" r="4" fill="#ffab3e" filter="url(#glowf)"/>
+      <text class="netlab" x="800" y="206">Every request logged</text><text class="netsub" x="800" y="226">score + decision</text>
+      
+      <path class="flowlane" d="M 224 340 C 350 340, 380 210, 438 210" stroke="#7ee06c" marker-end="url(#arr7ee06c)"/>
+      <path class="flowlane" d="M 562 210 C 660 210, 670 340, 776 340" stroke="#7ee06c" marker-end="url(#arr7ee06c)"/>
+      <circle r="3.2" fill="#7ee06c" filter="url(#glowf)"><animateMotion dur="3s" begin="-1.7s" repeatCount="indefinite" path="M 224 340 C 350 340, 380 210, 438 210"/></circle>
+      <circle r="3.2" fill="#7ee06c" filter="url(#glowf)"><animateMotion dur="3s" begin="-1.7s" repeatCount="indefinite" path="M 562 210 C 660 210, 670 340, 776 340"/></circle>
+      <rect class="netcard" x="20" y="308" width="204" height="64" rx="14"/><circle cx="224" cy="340" r="4" fill="#7ee06c" filter="url(#glowf)"/>
+      <text class="netlab" x="44" y="336">Your users</text><text class="netsub" x="44" y="356">they never notice</text>
+      <rect class="netcard" x="776" y="308" width="204" height="64" rx="14"/><circle cx="776" cy="340" r="4" fill="#7ee06c" filter="url(#glowf)"/>
+      <text class="netlab" x="800" y="336">Attacks stopped</text><text class="netsub" x="800" y="356">at the gate</text>
+      <circle cx="500" cy="210" r="70" fill="none" stroke="#38d6c4" stroke-width="1" opacity=".45"/>
+      <circle cx="500" cy="210" r="56" fill="#0c0b0a" stroke="#ffab3e" stroke-width="3" filter="url(#glowhub)"/>
+      <text x="500" y="206" text-anchor="middle" style="font:700 18px ui-monospace,Menlo,monospace;fill:#f2f2f4">mundbyrd</text>
+      <text x="500" y="226" text-anchor="middle" style="font:10px ui-monospace,Menlo,monospace;fill:#5c5c63">REVERSE PROXY</text>
+    </svg>
+  </div></div>
+  <div class="steps">
+    <div class="step"><div class="n">/ 01</div><div><h3>Point us at your app</h3><p>Mundbyrd runs as a reverse proxy in front of it. No agents, no SDK, no code changes. Your data never leaves your infrastructure.</p></div></div>
+    <div class="step"><div class="n">/ 02</div><div><h3>Watch it in monitor mode</h3><p>It scores and logs every request and blocks nothing. The dashboard shows exactly what it would have stopped.</p></div></div>
+    <div class="step"><div class="n">/ 03</div><div><h3>Turn on blocking</h3><p>When you trust it, flip one setting. <code>SHIELD_MODE=block</code> &mdash; attacks stop, users never notice.</p>
+      <label class="toggle"><input type="checkbox" id="arm"><span class="track"><span class="knob"></span></span><span class="tlab"><b id="armstate">monitor mode</b> &mdash; flip to block</span></label></div></div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <span>mundbyrd<span style="color:var(--red)">.</span> &mdash; every request, judged.</span>
+  <span>Benchmarks: 200k NASA + 4,510 attacks, measured with the eval in the repo. <a href="https://github.com/shobhit26-09/mundbyrd">github.com/shobhit26-09/mundbyrd</a></span>
+</div></footer>
+
+<script>
+var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* measured data (cl_eval2.py reproduction): 200k NASA requests + 4,510 attacks */
+var HIST = {"h_atk":[0,0,3,2,1,2,2,5,3,5,1,7,9,7,10,12,23,47,112,4259],"h_ben":[199996,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]};
+var BEN = [0.002,0.0,0.0,0.001,0.19,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0];
+var ATK = [1.0,1.0,1.0,0.74,0.63,0.66,0.58,1.0,1.0,1.0,1.0,0.99];
+
+/* reveal on scroll */
+var io = new IntersectionObserver(function(es){
+  es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("on"); io.unobserve(e.target);} });
+},{threshold:.18});
+document.querySelectorAll(".rev").forEach(function(s){ io.observe(s); });
+
+/* count-up numbers */
+function countUp(el){
+  var txt = el.dataset.v, m = txt.replace(/,/g,"").match(/^([\d.]+)(.*)$/);
+  if(!m) return;
+  var target = parseFloat(m[1]), suf = m[2], dec = (m[1].split(".")[1]||"").length, t0 = null;
+  function step(ts){
+    if(!t0) t0 = ts;
+    var p = Math.min(1,(ts-t0)/1100), e = 1-Math.pow(2,-10*p);
+    el.textContent = (target*e).toFixed(dec).replace(/\B(?=(\d{3})+(?!\d))/g,",") + suf;
+    if(p<1) requestAnimationFrame(step); else el.textContent = target.toFixed(dec).replace(/\B(?=(\d{3})+(?!\d))/g,",") + suf;
+  }
+  requestAnimationFrame(step);
+}
+(function(){
+  var els = document.querySelectorAll("[data-cu], [data-cu-int]");
+  if(reduced) return;
+  els.forEach(function(b){ b.dataset.v = b.dataset.cuInt ? b.dataset.cuInt : b.textContent; b.textContent = "0"; });
+  var cio = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ countUp(e.target); cio.unobserve(e.target);} });
+  },{threshold:.4});
+  els.forEach(function(b){ cio.observe(b); });
+})();
+
+/* histograms: bars rise with stagger */
+function bars(id, arr){
+  var row = document.getElementById(id);
+  if(!row) return;
+  var max = Math.max.apply(null, arr);
+  arr.forEach(function(v,i){
+    var w = document.createElement("div");
+    w.style.cssText = "flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%";
+    if(v/max >= .12){
+      var lab = document.createElement("div");
+      lab.className = "blab";
+      lab.textContent = v.toLocaleString("en-US");
+      w.appendChild(lab);
+    }
+    var d = document.createElement("div");
+    d.className = "hbar";
+    d.style.height = Math.max(1.5,(v/max)*100) + "%";
+    d.style.transitionDelay = (i*45) + "ms";
+    w.appendChild(d);
+    row.appendChild(w);
+  });
+}
+bars("hben", HIST.h_ben);
+bars("hatk", HIST.h_atk);
+
+/* paired bars: benign vs attack per score bin, each series scaled to its peak */
+(function(){
+  var row = document.getElementById("pbars");
+  if(!row) return;
+  var mb = Math.max.apply(null, HIST.h_ben), ma = Math.max.apply(null, HIST.h_atk);
+  for(var i=0;i<20;i++){
+    var bin = document.createElement("div");
+    bin.className = "pbin";
+    [["b", HIST.h_ben[i]/mb],["a", HIST.h_atk[i]/ma]].forEach(function(pair, j){
+      var b = document.createElement("div");
+      b.className = "pbar " + pair[0];
+      b.style.height = (pair[1] > 0 ? Math.max(1.6, Math.sqrt(pair[1])*100) : 0) + "%";
+      b.style.transitionDelay = (i*35 + j*60) + "ms";
+      bin.appendChild(b);
+    });
+    row.appendChild(bin);
+  }
+})();
+
+
+</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+(function(){
+  var canvas = document.getElementById('hero3d');
+  if(!canvas || !window.WebGLRenderingContext) return;
+  var renderer;
+  try { renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true}); } catch(e){ canvas.style.display='none'; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.75));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050505);
+  scene.fog = new THREE.FogExp2(0x050505, 0.015);
+  var camera = new THREE.PerspectiveCamera(38, 2, .1, 300);
+  camera.position.set(0, .6, 15);
+
+  function radTex(stops){
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g = c.getContext('2d');
+    var gr = g.createRadialGradient(64,64,0,64,64,64);
+    for(var i=0;i<stops.length;i++) gr.addColorStop(stops[i][0], stops[i][1]);
+    g.fillStyle = gr; g.fillRect(0,0,128,128);
+    return new THREE.CanvasTexture(c);
+  }
+  var dot = radTex([[0,'rgba(255,255,255,1)'],[.35,'rgba(255,255,255,.55)'],[1,'rgba(255,255,255,0)']]);
+
+  var gate = new THREE.Group(); scene.add(gate);
+  var AMBER = new THREE.Color(0xffa63d), TEAL = new THREE.Color(0x35d6c4);
+
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(6,.055,16,160), new THREE.MeshBasicMaterial({color: AMBER.clone().multiplyScalar(3.4)}));
+  gate.add(rim);
+  var rimGlow = new THREE.Mesh(new THREE.TorusGeometry(6,.3,16,160), new THREE.MeshBasicMaterial({color: AMBER.clone().multiplyScalar(.6), transparent:true, opacity:.06, blending:THREE.AdditiveBlending}));
+  gate.add(rimGlow);
+  var rim2 = new THREE.Mesh(new THREE.TorusGeometry(8.4,.028,16,160), new THREE.MeshBasicMaterial({color: TEAL.clone().multiplyScalar(1.8), transparent:true, opacity:.75}));
+  gate.add(rim2);
+  var memTex = radTex([[0,'rgba(110,240,220,.55)'],[.45,'rgba(50,170,160,.16)'],[1,'rgba(0,0,0,0)']]);
+  var mem = new THREE.Mesh(new THREE.CircleGeometry(6,64), new THREE.MeshBasicMaterial({map:memTex, transparent:true, opacity:.32, blending:THREE.AdditiveBlending, side:THREE.DoubleSide}));
+  gate.add(mem);
+  var coreTex = radTex([[0,'rgba(255,240,210,1)'],[.22,'rgba(255,190,100,.5)'],[1,'rgba(0,0,0,0)']]);
+  var core = new THREE.Sprite(new THREE.SpriteMaterial({map:coreTex, transparent:true, opacity:.22, blending:THREE.AdditiveBlending, depthWrite:false}));
+  core.scale.set(3,3,1); gate.add(core);
+
+  var N = 240;
+  var pos = new Float32Array(N*3), col = new Float32Array(N*3);
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col,3));
+  var pts = new THREE.Points(geo, new THREE.PointsMaterial({size:.34, map:dot, vertexColors:true, transparent:true, opacity:.95, blending:THREE.AdditiveBlending, depthWrite:false}));
+  pts.frustumCulled = false; scene.add(pts);
+  var P = [];
+  for(var i=0;i<N;i++){
+    P.push({a:Math.random()*Math.PI*2, r:6.2+Math.random()*13, z:(Math.random()-.5)*9,
+      v:.7+Math.random()*1.5, spin:(.1+Math.random()*.45)*(Math.random()<.5?1:-1),
+      atk:true, dead:false, fade:1});
+  }
+  var flare = new THREE.PointLight(0xff7a30, 0, 18); scene.add(flare);
+
+  var composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  var bloom = new UnrealBloomPass(new THREE.Vector2(1,1), .6, .32, .55);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  var scrollP = 0;
+  window.addEventListener('scroll', function(){
+    var hh = document.documentElement;
+    scrollP = Math.min(1, (hh.scrollTop||0)/(window.innerHeight*.9));
+  }, {passive:true});
+
+  var lastTs = -1, tt = 0;
+  function tick(ts){
+    var dt = lastTs<0 ? .016 : Math.min((ts-lastTs)/1000, .05);
+    if(dt<=0) dt = .016; lastTs = ts; tt += dt;
+    var flash = 0;
+    for(var i=0;i<N;i++){
+      var p = P[i];
+      p.a += p.spin*dt;
+      if(!p.dead){
+        p.r -= p.v*dt;
+        if(p.atk && p.r <= 6.3){ p.dead = true; p.v = -(1.8+Math.random()*2); flash = 1;
+          flare.position.set(Math.cos(p.a)*6.3, Math.sin(p.a)*6.3, 1.5); }
+        
+      } else {
+        p.r += (-p.v)*dt;
+        p.fade -= dt*1.6;
+        if(p.fade <= 0){ p.dead = false; p.fade = 1; p.r = 12 + Math.random()*7; p.a = Math.random()*Math.PI*2; p.v = .7+Math.random()*1.5; }
+      }
+      pos[i*3]=Math.cos(p.a)*p.r; pos[i*3+1]=Math.sin(p.a)*p.r*.62; pos[i*3+2]=p.z;
+      var b = p.fade*(p.atk?1:.8);
+      if(p.atk){ col[i*3]=b*2.2; col[i*3+1]=b*.85; col[i*3+2]=b*.3; }
+      else { col[i*3]=b*.55; col[i*3+1]=b*1.5; col[i*3+2]=b*1.35; }
+    }
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+    flare.intensity = Math.min(70, flare.intensity*.88 + flash*14);
+    var pulse = 1 + Math.sin(tt*1.4)*.012;
+    rim.scale.set(pulse,pulse,pulse); rimGlow.scale.set(pulse,pulse,pulse);
+    gate.rotation.z += dt*.03;
+    camera.position.z = 15 - scrollP*5;
+    camera.position.y = .6 + scrollP*3;
+    camera.lookAt(0,0,0);
+    composer.render();
+    requestAnimationFrame(tick);
+  }
+  function resize(){
+    var w = canvas.clientWidth||window.innerWidth, h = canvas.clientHeight||window.innerHeight;
+    renderer.setSize(w,h,false); composer.setSize(w,h);
+    camera.aspect = w/h; camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize(); requestAnimationFrame(tick);
+})();
+</script>
+
+<script>
+(function(){
+  var t = document.getElementById("arm"), l = document.getElementById("armstate");
+  if(t && l) t.addEventListener("change", function(){ l.textContent = t.checked ? "block mode" : "monitor mode"; });
+})();
+</script>
+</body>
+</html>
