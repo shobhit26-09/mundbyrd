@@ -42,12 +42,28 @@ Open `http://localhost:8780/__shield/dashboard` and watch it score your traffic.
 | `/__shield/learn` | Continual-learning counters |
 | `POST /__shield/feedback` | Your verdict on a decision; teaches the model |
 
+## Architecture
+
+| module | role |
+|---|---|
+| `mundbyrd.py` | HTTP reverse proxy + dashboard/attention endpoints |
+| `config.py` | every runtime knob, one file, env-var driven |
+| `feats.py` | input normalization (double URL-decode, request parsing) |
+| `shield_rules.py` | deterministic rule layer beside the model |
+| `monitor.py` | raw events -> ranked "what needs attention" issues |
+| `tests/` | unit/integration suite, evasion corpus, load benchmark |
+
+The proxy speaks full HTTP: every method carries its body, hop-by-hop and spoofable identity headers are stripped in both directions, and upstream response headers (including `Set-Cookie`) are forwarded. Learning state (`model_adapted.pkl`, `adapt_state.json`, `events.jsonl`) is runtime-only and gitignored; tests run on isolated temp copies.
+
 ## Measured results
 
-- 99.5% attack recall on a held-out set of 4,510 SQL-injection payloads (99.65% before learning, 99.49% after), scored per payload.
-- 0 false positives on 200,000 held-out real NASA web-server request lines after owner corrections on the flagged lines (3,713 flagged before).
+Model v6 (shipped), measured on the stated harness - full details and history on the [research page](https://shobhit26-09.github.io/mundbyrd/research.html):
+
+- 99.47% attack recall at the 0.6 operating point on a held-out set of 4,510 SQL-injection payloads; 0.1% false-positive rate on the same harness.
+- 24 flagged values on a 1.89M-line NASA web-server log replay (parse_qsl per-value, threshold 0.5), down from 26 pre-v6.
+- 396/396 evasion variants detected: 22 base attacks (SQLi, XSS, traversal, command injection, SSRF, JNDI, SSTI, XXE) x 16 transforms (encoding, case, comment chunking, versioned comments, null bytes, full-width unicode, overlong UTF-8, CRLF, nested JNDI, whitespace variants, backslash escapes) plus form/JSON body placement.
 - 18/18 rejections of a slow poisoning drip against the learning loop.
-- ~0.5 ms median added latency; clean to ~200 rps on a 2-CPU sandbox.
+- End-to-end through the proxy against a local echo upstream: p50 1.1 ms, p95 2.0 ms, ~190 req/s at 10 threads on a shared sandbox CPU; blocked-attack p50 1.3 ms.
 
 These are benchmarks, not guarantees about your traffic. Run it in `monitor` against your own logs first.
 
@@ -76,14 +92,21 @@ The proxy flags a request when any decoded value scores >= `SHIELD_TH` (default 
 | `SHIELD_MAX_BODY` | `1048576` | Max request body bytes read for scoring |
 | `SHIELD_TLS_CERT` / `SHIELD_TLS_KEY` | unset | Serve HTTPS directly (or terminate TLS at your edge) |
 | `PORT` / `HOST` | `8780` / `127.0.0.1` | Listen address |
+| `MODEL_PATH` | `./model.pkl` | Shipped base model |
+| `MODEL_ADAPTED` | `./model_adapted.pkl` | Runtime learning state (overrides the base model when present) |
+| `SHIELD_EVENTS` | `./events.jsonl` | Event log path |
+| `SHIELD_ADAPT_STATE` | `./adapt_state.json` | Learning-loop bookkeeping |
 
 ## Tests
 
 ```bash
-python tests/run_tests.py
+python tests/run_tests.py   # 15 checks: evasion gate, FP guard, learning loop, auth, rate limiting,
+                            # full-method proxying, header forwarding, Set-Cookie passthrough, live boot
+python tests/evasion_eval.py  # 396-case evasion corpus, per-transform rates
+python tests/bench.py         # throughput/latency benchmark
 ```
 
-10 checks: a 242-case evasion corpus (encoding, case, SQL comment chunking, null bytes, full-width unicode, whitespace variants, backslash escapes), benign false-positive guard, learning-loop correction, persistence, auth, rate limiting, live boot. Current: 10/10.
+GitHub Actions runs the full suite on every push (`.github/workflows/tests.yml`). Current: 15/15, evasion 396/396.
 
 ## Known limits
 
