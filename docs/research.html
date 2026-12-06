@@ -202,11 +202,28 @@ section.rlog{padding-top:56px}
   <p class="sub2">What we ran, what broke, what we fixed. Newest first. Full eval harness and raw data in the repo.</p>
 
   <div class="ridx rev">
+    <a href="#r-engineering"><span class="d">2026-12-07</span><span class="t">Engineering pass - proxy correctness, load benchmark, CI</span><span class="n">15/15 tests inside</span></a>
     <a href="#r-tuning"><span class="d">2026-12-07</span><span class="t">Model tuning - the clean-login false alarm</span><span class="n">benchmarks inside</span></a>
     <a href="#r-livetrial"><span class="d">2026-12-06</span><span class="t">Live trial - real login, real database, enforce mode</span><span class="n">request log inside</span></a>
   </div>
 
-<div class="frame rev" id="r-tuning">
+<div class="frame rev" id="r-engineering">
+    <div class="frame-bar"><span class="rdate">2026-12-07</span><span class="url">engineering pass - proxy correctness, load benchmark, CI</span></div>
+    <div class="frame-body">
+      <h3>The proxy now speaks full HTTP, and every push is tested by CI.</h3>
+      <p class="rsub">Three gaps closed: only GET/POST were proxied and bodies were dropped on other methods; response headers like <code>Set-Cookie</code> were silently lost (logins through the proxy could not set cookies); the attention API read the whole events log on every call. Now all methods carry their bodies, hop-by-hop and spoofable identity headers are stripped in both directions, upstream response headers pass through, and the log read is a bounded tail. Added a stdlib load benchmark (<code>tests/bench.py</code>) and GitHub Actions CI running the full suite on every push.</p>
+      <div class="rchg head"><span>check / measurement</span><span class="v">before</span><span class="v">after</span><span></span></div>
+      <div class="rchg"><span class="p">test suite</span><span class="v">10/10</span><span class="v good">15/15</span><span class="tag">+5 checks</span></div>
+      <div class="rchg"><span class="p">evasion corpus</span><span class="v">242/242</span><span class="v">242/242</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">proxy latency, sequential (p50 / p95)</span><span class="v">n/a</span><span class="v good">1.1ms / 2.0ms</span><span class="tag">measured</span></div>
+      <div class="rchg"><span class="p">throughput (10 threads, echo upstream)</span><span class="v">n/a</span><span class="v good">190 req/s</span><span class="tag">measured</span></div>
+      <div class="rchg"><span class="p">blocked-attack latency (p50)</span><span class="v">n/a</span><span class="v good">1.3ms</span><span class="tag">measured</span></div>
+      <div class="rchg"><span class="p">CI on every push</span><span class="v">none</span><span class="v good">GitHub Actions</span><span class="tag">added</span></div>
+    </div>
+    <div class="frame-foot">Latency is end-to-end through Mundbyrd against a local echo upstream (stdlib http.server, shared sandbox CPU). Commits c0b04d4 and 881cdd4; harness: <code>tests/run_tests.py</code>, <code>tests/bench.py</code>.</div>
+  </div>
+
+  <div class="frame rev" id="r-tuning">
     <div class="frame-bar"><span class="rdate">2026-12-07</span><span class="url">model tuning - the clean-login false alarm</span></div>
     <div class="frame-body">
       <h3>Clean logins almost tripped the alarm. The feedback loop fixed it in three corrections.</h3>
@@ -238,7 +255,7 @@ section.rlog{padding-top:56px}
   
 <div class="rlinks">
     <a href="https://github.com/shobhit26-09/mundbyrd"><b>&rarr;</b>Repo &amp; README benchmark table</a>
-    <a href="https://github.com/shobhit26-09/mundbyrd/blob/main/tests/run_tests.py"><b>&rarr;</b>Test suite (10 checks)</a>
+    <a href="https://github.com/shobhit26-09/mundbyrd/blob/main/tests/run_tests.py"><b>&rarr;</b>Test suite (15 checks)</a>
     <a href="docs.html"><b>&rarr;</b>Docs</a>
   </div>
 
