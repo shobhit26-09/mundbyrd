@@ -292,9 +292,9 @@ section.rlog{padding-top:56px}
       <h3>Mundbyrd in front of a live app: attacks blocked, users pass.</h3>
       <p class="rsub">A small demo app (real login form, real SQLite users) deliberately vulnerable to SQL injection and XSS, on a free Render host. Mundbyrd proxying in enforce mode. Unprotected, the attack logs in as admin; through Mundbyrd it gets a 403, and the real login still works.</p>
       <div class="drow head"><span>request</span><span></span><span>score</span><span style="text-align:right">decision</span></div>
-      <div class="drow"><span class="p">POST /login</span><span class="p atk">u=admin' OR '1'='1</span><span><span class="sbar"><i class="hot" style="width:100%"></i></span><span class="sval">1.00</span></span><span class="tag block">Blocked</span></div>
-      <div class="drow"><span class="p">GET /search</span><span class="p atk">q=&lt;script&gt;alert(1)&lt;/script&gt;</span><span><span class="sbar"><i class="hot" style="width:100%"></i></span><span class="sval">1.00</span></span><span class="tag block">Blocked</span></div>
-      <div class="drow"><span class="p">POST /login</span><span class="p">u=admin&amp;p=s3cr3t-p4ss</span><span><span class="sbar"><i style="width:29%"></i></span><span class="sval">0.29</span></span><span class="tag">Allowed</span></div>
+      <div class="drow"><span class="p">POST /login</span><span class="p atk">SQLi login bypass (tautology)</span><span><span class="sbar"><i class="hot" style="width:100%"></i></span><span class="sval">1.00</span></span><span class="tag block">Blocked</span></div>
+      <div class="drow"><span class="p">GET /search</span><span class="p atk">reflected XSS probe</span><span><span class="sbar"><i class="hot" style="width:100%"></i></span><span class="sval">1.00</span></span><span class="tag block">Blocked</span></div>
+      <div class="drow"><span class="p">POST /login</span><span class="p">real admin login</span><span><span class="sbar"><i style="width:29%"></i></span><span class="sval">0.29</span></span><span class="tag">Allowed</span></div>
       <div class="drow"><span class="p">GET /</span><span class="p"></span><span><span class="sbar"><i style="width:0%"></i></span><span class="sval">0.00</span></span><span class="tag">Allowed</span></div>
     </div>
     <div class="frame-foot">Without Mundbyrd the same SQLi returns &ldquo;Welcome, admin&rdquo;. Live demo: <a href="https://mundbyrd.onrender.com" style="color:var(--teal)">mundbyrd.onrender.com</a> (free tier &mdash; first load can take ~50s).</div>

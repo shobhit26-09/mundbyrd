@@ -18,7 +18,7 @@ if os.path.exists(ADAPTED_MODEL):
 hv=HashingVectorizer(analyzer="char",ngram_range=(2,5),n_features=2**20,alternate_sign=False,norm=None)
 UPSTREAM=config.UPSTREAM;TH=config.TH
 LOG=deque(maxlen=500);MODE=config.MODE;EVENTS=open(config.EVENTS_PATH,"a");STAT=defaultdict(int);HITS=defaultdict(deque)
-MAX_BODY=config.MAX_BODY
+MAX_BODY=config.MAX_BODY;UPSTREAM_SECRET=config.UPSTREAM_SECRET
 DASH_TOKEN=config.DASH_TOKEN
 ALERT_WEBHOOK=config.ALERT_WEBHOOK
 ALERT_MIN=config.ALERT_MIN
@@ -113,7 +113,7 @@ def fwd_headers(s,has_body):
     h={}
     for k in s.headers:
         lk=k.lower()
-        if lk in HOP_BY_HOP or lk.startswith("x-forwarded-") or lk=="x-demo-client":continue
+        if lk in HOP_BY_HOP or lk.startswith("x-forwarded-") or lk in ("x-demo-client","x-shield-origin"):continue
         h[k]=s.headers[k]
     if has_body and "Content-Type" not in h:h["Content-Type"]="application/x-www-form-urlencoded"
     return h
@@ -150,7 +150,9 @@ class P(BaseHTTPRequestHandler):
             ev(403,round((time.time()-t0)*1000,1),False)
             alert("attack_blocked",{"client":ip,"method":s.command,"path":s.path[:200],"score":round(ml,3),"reasons":reasons})
             s.send_response(403);s.send_header("Content-Type","text/plain");s.end_headers();s.wfile.write(b"Blocked by shield");return
-        req=urllib.request.Request(UPSTREAM+s.path,data=body.encode() if body else None,method=s.command,headers=fwd_headers(s,bool(body)))
+        oh=fwd_headers(s,bool(body))
+        if UPSTREAM_SECRET:oh["X-Shield-Origin"]=UPSTREAM_SECRET
+        req=urllib.request.Request(UPSTREAM+s.path,data=body.encode() if body else None,method=s.command,headers=oh)
         try:r=urllib.request.urlopen(req,timeout=10);code,data,rh=r.status,r.read(),r.headers
         except urllib.error.HTTPError as e:code,data,rh=e.code,e.read(),e.headers
         except Exception as e:

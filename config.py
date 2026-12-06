@@ -16,6 +16,7 @@ MODE = os.environ.get("SHIELD_MODE", "block")          # block | monitor
 MAX_BODY = int(os.environ.get("SHIELD_MAX_BODY", "1048576"))  # bodies past 1 MB are truncated for scoring
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8780"))
+UPSTREAM_SECRET = os.environ.get("SHIELD_UPSTREAM_SECRET", "")  # sent as X-Shield-Origin so the upstream can accept proxy-only traffic
 TLS_CERT = os.environ.get("SHIELD_TLS_CERT", "")
 TLS_KEY = os.environ.get("SHIELD_TLS_KEY", "")
 
