@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mundbyrd - Research &amp; docs</title>
+<meta name="description" content="Mundbyrd research log: every claim measured, every test logged. Benchmarks, live trials and tuning, newest first.">
+<style>
+:root{--bg:#050506;--panel:#0c0b0a;--line:#221f1c;--txt:#ededed;--mut:#9a9aa0;--dim:#5c5c63;--red:#ff453a;--teal:#38d6c4;--amber:#ffab3e;--mono:'SF Mono',ui-monospace,Menlo,Consolas,monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font:16px/1.55 -apple-system,'Inter',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:var(--red);color:#fff}
+.wrap{max-width:1160px;margin:0 auto;padding:0 32px}
+nav{position:fixed;top:0;left:0;right:0;z-index:20;backdrop-filter:blur(12px);background:rgba(5,5,6,.72);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:64px}
+.wordmark{font-weight:700;letter-spacing:-.02em;font-size:18px}
+.wordmark span{color:var(--red)}
+.links a{font:12.5px var(--mono);color:var(--mut);text-decoration:none}
+.links a:hover{color:var(--txt)}
+/* hero */
+.hero{position:relative;min-height:100vh;display:flex;align-items:center;overflow:hidden}
+#hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero .inner{position:relative;z-index:2;width:100%;padding:0;text-align:center}
+.hero::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 62% 55% at 50% 46%, transparent 30%, rgba(4,4,5,.72) 78%, rgba(4,4,5,.94) 100%)}
+.hero .grain{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.05;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2"/><feColorMatrix type="saturate" values="0"/></filter><rect width="120" height="120" filter="url(%23n)" opacity="0.6"/></svg>')}
+.eyebrow{font:12px var(--mono);color:var(--dim);letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:9px}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--teal);display:inline-block}
+h1{font-size:clamp(52px,8.4vw,118px);font-weight:680;letter-spacing:-.05em;line-height:.98;margin-top:22px}
+h1 .gray{color:#f2f2f4}
+.hero .sub{color:var(--mut);font-size:18px;max-width:520px;margin:26px auto 0}
+.meta{display:flex;gap:54px;margin-top:44px;flex-wrap:wrap;justify-content:center}
+.meta b{display:block;font:600 30px/1.1 var(--mono);letter-spacing:-.03em}
+.meta div{font:11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.12em}
+.scrollhint{position:absolute;right:36px;bottom:36px;z-index:2;font:10.5px var(--mono);color:var(--dim);letter-spacing:.16em;text-transform:uppercase;writing-mode:vertical-rl}
+/* sections */
+section{padding:120px 0;border-top:1px solid var(--line)}
+.num{font:12px var(--mono);color:var(--dim);letter-spacing:.2em}
+h2{font-size:clamp(34px,4.6vw,58px);font-weight:650;letter-spacing:-.04em;line-height:1.04;margin-top:14px;max-width:700px}
+h2 .gray{color:#8a8a90}
+.sub2{color:var(--mut);max-width:560px;margin-top:20px;font-size:16.5px}
+.rev{opacity:0;transform:translateY(18px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1)}
+.rev.on{opacity:1;transform:none}
+/* score sheet */
+.sheet{margin-top:64px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:44px 38px 36px}
+.statcards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:40px}
+.scard{background:#121110;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.scard .sl{font:11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.14em}
+.scard .sv{font:700 34px var(--mono);letter-spacing:-.03em;margin-top:8px;color:var(--txt)}
+.pwrap{position:relative}
+.pbars{display:flex;align-items:flex-end;gap:9px;height:220px;border-bottom:1px solid var(--line);padding-bottom:0}
+.pbin{flex:1;display:flex;align-items:flex-end;gap:4px;justify-content:center;height:100%}
+.pbar{width:14px;border-radius:7px 7px 2px 2px;transform:scaleY(0);transform-origin:bottom;transition:transform .9s cubic-bezier(.22,1.25,.36,1)}
+.pbar.b{background:var(--teal);box-shadow:0 0 12px rgba(56,214,196,.2)}
+.pbar.a{background:var(--amber);box-shadow:0 0 14px rgba(255,171,62,.25)}
+.on .pbar{transform:scaleY(1)}
+.blockline{position:absolute;left:60%;top:-8px;bottom:1px;border-left:1.5px dashed rgba(255,255,255,.4)}
+.blockline span{position:absolute;top:-22px;right:-4px;transform:translateX(50%);font:10.5px var(--mono);color:var(--mut);white-space:nowrap}
+.plabs{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--dim);margin-top:8px}
+.plegend{display:flex;gap:34px;margin-top:18px;font:11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.12em}
+.plegend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:8px;vertical-align:middle}
+/* threshold line through both histograms */
+.threshline{position:relative;font:11px var(--mono);color:var(--dim);text-align:right;margin-top:10px}
+.threshline b{color:var(--txt);font-weight:600}
+/* dial */
+.dial{margin-top:64px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:52px 44px 44px;position:relative}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.ring{position:relative;text-align:center;padding:6px 0 2px;opacity:0;transform:translateY(14px);transition:opacity .7s,transform .7s cubic-bezier(.16,1,.3,1)}
+.ring:nth-child(2){transition-delay:.15s}
+.ring:nth-child(3){transition-delay:.3s}
+.on .ring{opacity:1;transform:none}
+.ring svg{width:230px;max-width:100%;height:auto;display:block;margin:0 auto}
+.track{fill:none;stroke:#1d1b19;stroke-width:16}
+.arc{fill:none;stroke:var(--amber);stroke-width:16;stroke-linecap:round;stroke-dasharray:515.2;stroke-dashoffset:515.2;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset 1.6s cubic-bezier(.16,1,.3,1)}
+.ring.def .arc{stroke:var(--teal)}
+.rc{position:absolute;left:0;right:0;top:118px;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.rc b{font:700 36px var(--mono);letter-spacing:-.03em}
+.rc span{font:10px var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:.14em;margin-top:6px}
+.rth{font:13px var(--mono);color:var(--txt);margin-top:10px}
+.rfp{font:11.5px var(--mono);color:var(--dim);margin-top:3px}
+.ring.def .rth:after{content:" \00B7 default";color:var(--teal)}
+/* live trial */
+.frame{border:1px solid var(--line);border-radius:14px;background:var(--panel);margin-top:64px;overflow:hidden}
+.frame-bar{display:flex;align-items:center;gap:10px;padding:13px 20px;border-bottom:1px solid var(--line);font:12px var(--mono);color:var(--dim)}
+.frame-bar .url{color:var(--mut)}
+.frame-bar .live{margin-left:auto;color:var(--teal)}
+.frame-body{padding:26px 26px 10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:28px}
+.stat{background:var(--bg);padding:18px 20px}
+.stat b{display:block;font:600 26px/1.2 var(--mono);letter-spacing:-.02em}
+.stat span{font:10.5px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.12em}
+.drow{display:grid;grid-template-columns:96px 1fr 180px 110px;gap:14px;padding:11px 6px;border-top:1px solid var(--line);font:13px var(--mono);color:var(--mut);align-items:center}
+.drow.head{color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;border-top:none}
+.drow .p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .p.atk{color:var(--txt)}
+.sbar{height:4px;border-radius:2px;background:var(--line);position:relative}
+.sbar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:#4a4a4f}
+.sbar i.hot{background:var(--red)}
+.sval{font-size:12px;color:var(--dim);text-align:right}
+.tag{justify-self:end;font-size:11px;color:var(--teal)}
+.tag.block{color:var(--red)}
+.frame-foot{padding:16px 26px;border-top:1px solid var(--line);font:11px var(--mono);color:var(--dim)}
+/* deploy net */
+.net{margin-top:56px}
+.net svg{width:100%;height:auto;display:block}
+.flowlane{fill:none;stroke-width:2;stroke-linecap:round;stroke-dasharray:1 10;opacity:.9;animation:flowdash 1s linear infinite}
+@keyframes flowdash{to{stroke-dashoffset:-11}}
+.netcard{fill:#121110;stroke:#221f1c}
+.netlab{font:600 15px ui-monospace,Menlo,monospace;fill:#ededed}
+.netsub{font:11px ui-monospace,Menlo,monospace;fill:#5c5c63}
+@media (prefers-reduced-motion: reduce){.flowlane{animation:none}}
+@media (max-width:760px){
+  .statcards{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:28px}
+  .scard .sv{font-size:26px}
+  .sheet{padding:32px 18px 26px}
+  .dial{padding:36px 18px 28px}
+  .rings{grid-template-columns:1fr;gap:36px}
+  .pbars{height:170px;gap:5px}
+  .pbin{gap:2px}
+  .pbar{width:9px}
+  .steps .step{grid-template-columns:1fr;gap:8px}
+  .scrollhint{display:none}
+}
+/* deploy */
+.steps{margin-top:64px;border-top:1px solid var(--line)}
+.step{display:grid;grid-template-columns:120px 1fr;gap:24px;padding:34px 0;border-bottom:1px solid var(--line)}
+.step .n{font:13px var(--mono);color:var(--dim)}
+.step h3{font-size:22px;font-weight:620;letter-spacing:-.02em}
+.step p{color:var(--mut);margin-top:8px;max-width:560px}
+.step code{font:13px var(--mono);color:var(--teal);background:#0d1412;padding:3px 7px;border-radius:6px}
+.toggle{display:inline-flex;align-items:center;gap:12px;margin-top:14px;cursor:pointer;user-select:none}
+.toggle input{display:none}
+.toggle .track{width:52px;height:28px;border-radius:14px;background:#17171b;border:1px solid var(--line);position:relative;transition:background .25s,border-color .25s}
+.toggle .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#5c5c63;transition:left .25s cubic-bezier(.3,1.3,.4,1),background .25s}
+.toggle input:checked + .track{background:#1a0d0c;border-color:#4a1613}
+.toggle input:checked + .track .knob{left:27px;background:var(--red)}
+.toggle .tlab{font:12px var(--mono);color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+.toggle .tlab b{color:var(--teal);font-weight:600}
+.toggle input:checked ~ .tlab b{color:var(--red)}
+.oppt:hover{background:#101013}
+.dist:hover{background:#101013}
+.oppt,.dist{transition:background .25s}
+footer{padding:60px 0 80px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;font-size:13.5px;color:var(--dim)}
+footer a{color:var(--mut);text-decoration:none}
+footer a:hover{color:var(--txt)}
+@media(max-width:860px){
+  .sheet{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  .scrollhint{display:none}
+  .drow{grid-template-columns:80px 1fr;row-gap:6px}
+  .drow .tag{justify-self:start}
+  .oppts{grid-template-columns:1fr}
+  .step{grid-template-columns:1fr;gap:8px}
+  .hero{min-height:88vh}
+  section{padding:90px 0}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+  .rev{opacity:1;transform:none}
+  .hbar{transform:scaleY(1)}
+  .oppt{opacity:1;transform:none}
+}
+.rlog .frame{margin-top:36px}
+.rlog .frame:first-of-type{margin-top:56px}
+.rdate{font:11px var(--mono);color:var(--teal);letter-spacing:.14em;text-transform:uppercase}
+.rlog h3{font-size:20px;font-weight:620;letter-spacing:-.02em;color:var(--txt)}
+.rlog .rsub{color:var(--mut);font-size:14px;margin-top:6px;max-width:640px}
+.rchg{display:grid;grid-template-columns:1fr 120px 120px 110px;gap:14px;padding:11px 6px;border-top:1px solid var(--line);font:13px var(--mono);color:var(--mut);align-items:center}
+.rchg.head{color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;border-top:none}
+.rchg .v{text-align:right}
+.rchg .v.bad{color:var(--amber)}
+.rchg .v.good{color:var(--teal)}
+.rlinks{display:flex;gap:28px;flex-wrap:wrap;margin-top:40px}
+.rlinks a{font:12.5px var(--mono);color:var(--mut);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:12px 18px;background:var(--panel)}
+.rlinks a:hover{color:var(--txt);border-color:#3a3733}
+.rlinks a b{color:var(--teal);font-weight:600;margin-right:8px}
+@media(max-width:860px){.rchg{grid-template-columns:1fr 80px;row-gap:6px}.rchg .v{text-align:left}}
+/* research page */
+.ridx{margin-top:44px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.ridx a{display:grid;grid-template-columns:110px 1fr auto;gap:16px;padding:15px 22px;border-top:1px solid var(--line);font:13px var(--mono);color:var(--mut);text-decoration:none;align-items:baseline}
+.ridx a:first-child{border-top:none}
+.ridx a:hover{color:var(--txt);background:#141210}
+.ridx .d{color:var(--teal);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.ridx .t{color:var(--txt)}
+.ridx .n{color:var(--dim);font-size:11px}
+.rlog .frame{margin-top:40px}
+a.wordmark{color:var(--txt);text-decoration:none}
+section.rlog{padding-top:56px}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="wordmark" href="index.html" style="text-decoration:none">mundbyrd<span>.</span></a>
+  <span class="links"><a href="index.html">Home</a> &nbsp;&middot;&nbsp; <a href="https://github.com/shobhit26-09/mundbyrd">GitHub &#8599;</a></span>
+</div></nav>
+
+<section class="wrap rlog">
+  <div class="num">RESEARCH &amp; DOCS</div>
+  <h2>Every claim measured.<br><span class="gray">Every test logged.</span></h2>
+  <p class="sub2">What we ran, what broke, what we fixed. Newest first. Full eval harness and raw data in the repo.</p>
+
+  <div class="ridx rev">
+    <a href="#r-tuning"><span class="d">2026-12-07</span><span class="t">Model tuning - the clean-login false alarm</span><span class="n">benchmarks inside</span></a>
+    <a href="#r-livetrial"><span class="d">2026-12-06</span><span class="t">Live trial - real login, real database, enforce mode</span><span class="n">request log inside</span></a>
+  </div>
+
+<div class="frame rev" id="r-tuning">
+    <div class="frame-bar"><span class="rdate">2026-12-07</span><span class="url">model tuning - the clean-login false alarm</span></div>
+    <div class="frame-body">
+      <h3>Clean logins almost tripped the alarm. The feedback loop fixed it in three corrections.</h3>
+      <p class="rsub">During the live trial, a legitimate admin login scored 0.52 &mdash; under the 0.60 block line, but flagged &ldquo;would block&rdquo;. Root cause: attack corpora are full of <code>admin'--</code> probes, so the bare token <code>admin</code> scored 0.517 on its own. We corrected it three times through the owner-feedback endpoint (5&times; weight, persisted) &mdash; no retrain, no threshold change.</p>
+      <div class="rchg head"><span>benchmark (same harness, before &rarr; after)</span><span class="v">before</span><span class="v">after</span><span></span></div>
+      <div class="rchg"><span class="p">clean admin login score</span><span class="v bad">0.52</span><span class="v good">0.29</span><span class="tag">fixed</span></div>
+      <div class="rchg"><span class="p">SQLi recall @0.6 (4,510 payloads)</span><span class="v">99.47%</span><span class="v">99.45%</span><span class="tag">-1 payload</span></div>
+      <div class="rchg"><span class="p">NASA benign flags (200k requests)</span><span class="v">5</span><span class="v">5</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">evasion corpus</span><span class="v">242/242</span><span class="v">242/242</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">test suite</span><span class="v">10/10</span><span class="v">10/10</span><span class="tag">unchanged</span></div>
+    </div>
+    <div class="frame-foot">Shipped as model_adapted.pkl in the repo &mdash; owner corrections survive redeploys.</div>
+  </div>
+
+  <div class="frame rev" id="r-livetrial">
+    <div class="frame-bar"><span class="rdate">2026-12-06</span><span class="url">live trial - real login, real database, enforce mode</span></div>
+    <div class="frame-body">
+      <h3>Mundbyrd in front of a live app: attacks blocked, users pass.</h3>
+      <p class="rsub">A small demo app (real login form, real SQLite users) deliberately vulnerable to SQL injection and XSS, on a free Render host. Mundbyrd proxying in enforce mode. Unprotected, the attack logs in as admin; through Mundbyrd it gets a 403, and the real login still works.</p>
+      <div class="drow head"><span>request</span><span></span><span>score</span><span style="text-align:right">decision</span></div>
+      <div class="drow"><span class="p">POST /login</span><span class="p atk">u=admin' OR '1'='1</span><span><span class="sbar"><i class="hot" style="width:100%"></i></span><span class="sval">1.00</span></span><span class="tag block">Blocked</span></div>
+      <div class="drow"><span class="p">GET /search</span><span class="p atk">q=&lt;script&gt;alert(1)&lt;/script&gt;</span><span><span class="sbar"><i class="hot" style="width:100%"></i></span><span class="sval">1.00</span></span><span class="tag block">Blocked</span></div>
+      <div class="drow"><span class="p">POST /login</span><span class="p">u=admin&amp;p=s3cr3t-p4ss</span><span><span class="sbar"><i style="width:29%"></i></span><span class="sval">0.29</span></span><span class="tag">Allowed</span></div>
+      <div class="drow"><span class="p">GET /</span><span class="p"></span><span><span class="sbar"><i style="width:0%"></i></span><span class="sval">0.00</span></span><span class="tag">Allowed</span></div>
+    </div>
+    <div class="frame-foot">Without Mundbyrd the same SQLi returns &ldquo;Welcome, admin&rdquo;. Live demo: <a href="https://mundbyrd.onrender.com" style="color:var(--teal)">mundbyrd.onrender.com</a> (free tier &mdash; first load can take ~50s).</div>
+  </div>
+
+  
+<div class="rlinks">
+    <a href="https://github.com/shobhit26-09/mundbyrd"><b>&rarr;</b>Repo &amp; README benchmark table</a>
+    <a href="https://github.com/shobhit26-09/mundbyrd/blob/main/tests/run_tests.py"><b>&rarr;</b>Test suite (10 checks)</a>
+    <a href="docs.html"><b>&rarr;</b>Docs</a>
+  </div>
+
+</section>
+
+<footer><div class="wrap">
+  <span>mundbyrd<span style="color:var(--red)">.</span> &mdash; every request, judged.</span>
+  <span>Benchmarks: 200k NASA + 4,510 attacks, measured with the eval in the repo. <a href="https://github.com/shobhit26-09/mundbyrd">github.com/shobhit26-09/mundbyrd</a></span>
+</div></footer>
+
+<script>
+var io=new IntersectionObserver(function(es){
+  es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("on");io.unobserve(e.target);}});
+},{threshold:.12});
+document.querySelectorAll(".rev").forEach(function(s){io.observe(s);});
+</script>
+</body>
+</html>
