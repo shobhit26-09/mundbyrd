@@ -137,7 +137,8 @@ class P(BaseHTTPRequestHandler):
         req=urllib.request.Request(UPSTREAM+s.path,data=body.encode() if s.command=="POST" else None,method=s.command,headers={**{k:s.headers[k] for k in ("Authorization","Cookie","Accept") if s.headers.get(k)},"Content-Type":s.headers.get("Content-Type","application/x-www-form-urlencoded"),"User-Agent":ua})
         try:r=urllib.request.urlopen(req,timeout=10);code,data,ct=r.status,r.read(),r.headers.get("Content-Type","text/html")
         except urllib.error.HTTPError as e:code,data,ct=e.code,e.read(),"text/plain"
-        except Exception as e:code,data,ct=502,b'upstream error','text/plain'
+        except Exception as e:
+            print('UPSTREAM_ERR',repr(e),flush=True);code,data,ct=502,b'upstream error','text/plain'
         leak=bool(re.search(rb"FAKE-DEMO-SECRET|root:x:0:0",data));ev(code,round((time.time()-t0)*1000,1),leak)
         if leak:alert("possible_data_leak",{"client":ip,"path":urlparse(s.path).path,"status":code})
         s.send_response(code);s.send_header("Content-Type",ct);s.end_headers();s.wfile.write(data)
