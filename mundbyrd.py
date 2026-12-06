@@ -109,6 +109,24 @@ def inspect(method,rawpath,body,ua,ip):
     while h and now-h[0]>10:h.popleft()
     if len(h)>40:reasons.append("rule: rate limit (>40 req/10s)")
     return reasons,ml,worst,vals
+HOP_BY_HOP=set("connection keep-alive proxy-authenticate proxy-authorization te trailers transfer-encoding upgrade host content-length accept-encoding".split())
+def fwd_headers(s,has_body):
+    """Client headers worth passing upstream: everything except hop-by-hop, framing and spoofable identity headers."""
+    h={}
+    for k in s.headers:
+        lk=k.lower()
+        if lk in HOP_BY_HOP or lk.startswith("x-forwarded-") or lk=="x-demo-client":continue
+        h[k]=s.headers[k]
+    if has_body and "Content-Type" not in h:h["Content-Type"]="application/x-www-form-urlencoded"
+    return h
+def tail_lines(path,n):
+    """Last n lines of a file without reading it whole."""
+    with open(path,"rb") as f:
+        f.seek(0,2);size=f.tell();data=b""
+        while size>0 and data.count(b"\n")<=n:
+            step=min(65536,size);size-=step;f.seek(size);data=f.read(step)+data
+    return data.decode("utf-8","replace").splitlines()[-n:]
+
 class P(BaseHTTPRequestHandler):
     def log_message(s,*a):pass
     def handle_any(s):
@@ -134,15 +152,20 @@ class P(BaseHTTPRequestHandler):
             ev(403,round((time.time()-t0)*1000,1),False)
             alert("attack_blocked",{"client":ip,"method":s.command,"path":s.path[:200],"score":round(ml,3),"reasons":reasons})
             s.send_response(403);s.send_header("Content-Type","text/plain");s.end_headers();s.wfile.write(b"Blocked by shield");return
-        req=urllib.request.Request(UPSTREAM+s.path,data=body.encode() if s.command=="POST" else None,method=s.command,headers={**{k:s.headers[k] for k in ("Authorization","Cookie","Accept") if s.headers.get(k)},"Content-Type":s.headers.get("Content-Type","application/x-www-form-urlencoded"),"User-Agent":ua})
-        try:r=urllib.request.urlopen(req,timeout=10);code,data,ct=r.status,r.read(),r.headers.get("Content-Type","text/html")
-        except urllib.error.HTTPError as e:code,data,ct=e.code,e.read(),"text/plain"
+        req=urllib.request.Request(UPSTREAM+s.path,data=body.encode() if body else None,method=s.command,headers=fwd_headers(s,bool(body)))
+        try:r=urllib.request.urlopen(req,timeout=10);code,data,rh=r.status,r.read(),r.headers
+        except urllib.error.HTTPError as e:code,data,rh=e.code,e.read(),e.headers
         except Exception as e:
-            print('UPSTREAM_ERR',repr(e),flush=True);code,data,ct=502,b'upstream error','text/plain'
+            print('UPSTREAM_ERR',repr(e),flush=True);code,data,rh=502,b'upstream error',{"Content-Type":"text/plain"}
         leak=bool(re.search(rb"FAKE-DEMO-SECRET|root:x:0:0",data));ev(code,round((time.time()-t0)*1000,1),leak)
         if leak:alert("possible_data_leak",{"client":ip,"path":urlparse(s.path).path,"status":code})
-        s.send_response(code);s.send_header("Content-Type",ct);s.end_headers();s.wfile.write(data)
-    do_GET=do_POST=handle_any
+        s.send_response(code)
+        for k,v in rh.items():
+            if k.lower() in HOP_BY_HOP:continue
+            s.send_header(k,v)
+        s.send_header("Content-Length",str(len(data)));s.end_headers()
+        if s.command!="HEAD":s.wfile.write(data)
+    do_GET=do_POST=do_PUT=do_PATCH=do_DELETE=do_HEAD=do_OPTIONS=handle_any
     def dash(s):
         if not dash_ok(s):
             s.send_response(401);s.send_header("Content-Type","text/plain");s.end_headers();s.wfile.write(b"auth required");return
@@ -162,7 +185,7 @@ class P(BaseHTTPRequestHandler):
             s.send_response(200);s.send_header("Content-Type","application/json");s.send_header("Content-Length",str(len(out)));s.end_headers();s.wfile.write(out);return
         if s.path.startswith("/__attention/api"):
             from monitor import build_issues
-            ev=[json.loads(l) for l in open(os.path.join(D,"events.jsonl"))] if os.path.exists(os.path.join(D,"events.jsonl")) else []
+            p=os.path.join(D,"events.jsonl");ev=[json.loads(l) for l in tail_lines(p,5000)] if os.path.exists(p) else []
             iss=build_issues(ev);b=json.dumps({"events":len(ev),"issues":iss[:8]}).encode();s.send_response(200);s.send_header("Content-Type","application/json");s.end_headers();s.wfile.write(b);return
         if s.path.startswith("/__attention"):
             s.send_response(200);s.send_header("Content-Type","text/html");s.end_headers();s.wfile.write(open(D+"/attention.html","rb").read());return

@@ -1,5 +1,5 @@
 """Mundbyrd automated test suite. Stdlib only: python tests/run_tests.py
-Covers: evasion corpus, benign false positives, learning persistence, auth, feedback rate limit, live boot."""
+Covers: evasion corpus, benign false positives, learning persistence, auth, feedback rate limit, live boot, full-method proxying, header forwarding, events tail reader."""
 import os, sys, json, time, subprocess, urllib.request, urllib.parse, importlib, tempfile, shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -44,12 +44,20 @@ check("learning state persists to disk", ok_state)
 # 5 live boot: proxy, block, auth, rate limit
 UP_PORT, SH_PORT, TOK = 8931, 8930, "tok123"
 up = subprocess.Popen([sys.executable, "-c", """
-import http.server
+import http.server, json
 class U(http.server.BaseHTTPRequestHandler):
     def log_message(s,*a): pass
-    def do_GET(s):
-        s.send_response(200); s.end_headers(); s.wfile.write(b"ok")
-    do_POST=do_GET
+    def _any(s):
+        n = int(s.headers.get("Content-Length", 0) or 0)
+        b = s.rfile.read(n).decode() if n else ""
+        out = json.dumps({"m": s.command, "b": b, "xc": s.headers.get("X-Custom-Test", ""),
+                          "xff": s.headers.get("X-Forwarded-For", "")}).encode()
+        s.send_response(200)
+        s.send_header("Content-Type", "application/json")
+        s.send_header("Set-Cookie", "sess=abc; Path=/")
+        s.send_header("Content-Length", str(len(out)))
+        s.end_headers(); s.wfile.write(out)
+    do_GET=do_POST=do_PUT=do_DELETE=do_PATCH=_any
 http.server.ThreadingHTTPServer(("127.0.0.1",%d),U).serve_forever()""" % UP_PORT])
 env = dict(os.environ, SHIELD_UPSTREAM=f"http://127.0.0.1:{UP_PORT}", SHIELD_MODE="block",
            SHIELD_DASH_TOKEN=TOK, PORT=str(SH_PORT), HOST="127.0.0.1")
@@ -72,6 +80,30 @@ try:
     body = json.dumps({"value": "x", "verdict": "blocked_right"}).encode()
     for _ in range(35): code(B + "/__shield/feedback?token=" + TOK, "POST", body)
     check("feedback flood rate limited (429)", code(B + "/__shield/feedback?token=" + TOK, "POST", body) == 429)
+
+    def full(url, method="GET", data=None, headers=None):
+        try:
+            req = urllib.request.Request(url, data=data, method=method)
+            for k, v in (headers or {}).items(): req.add_header(k, v)
+            r = urllib.request.urlopen(req, timeout=5)
+            return r.status, dict(r.headers), r.read()
+        except urllib.error.HTTPError as e: return e.code, dict(e.headers), e.read()
+        except Exception: return 0, {}, b""
+    c, hd, bdy = full(B + "/echo", "PUT", b"k=v",
+                      {"X-Custom-Test": "yes", "X-Forwarded-For": "1.2.3.4",
+                       "Content-Type": "application/x-www-form-urlencoded"})
+    j = json.loads(bdy or b"{}")
+    check("PUT proxied with its body", j.get("m") == "PUT" and j.get("b") == "k=v", f"{j.get('m')} body={j.get('b')!r}")
+    check("custom request header forwarded", j.get("xc") == "yes")
+    check("spoofable X-Forwarded-For not forwarded", j.get("xff", "") == "")
+    check("response Set-Cookie forwarded", "sess=abc" in hd.get("Set-Cookie", ""))
+
+    tl = os.path.join(tempfile.mkdtemp(), "t.log")
+    with open(tl, "w") as f:
+        for i in range(6000): f.write("line%d\n" % i)
+    lines = mod.tail_lines(tl, 5000)
+    check("events tail reader returns last N in order", len(lines) == 5000 and lines[0] == "line1000" and lines[-1] == "line5999",
+          f"{len(lines)} lines, first={lines[0] if lines else None}")
 finally:
     sh.terminate(); up.terminate(); sh.wait(); up.wait()
 
