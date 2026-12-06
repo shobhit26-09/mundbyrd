@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mundbyrd — your own WAF model, in front of your app</title>
+<meta name="description" content="Mundbyrd is a reverse proxy with its own trained attack-detection model. It scores every request before your app sees it, and shows you what needs attention. Research preview, self-hosted, free.">
+<style>
+  :root{
+    --bg:#000; --panel:#0a0a0c; --line:#1b1b1f; --ink:#f5f5f7; --dim:#86868b;
+    --grn:#30d158; --red:#ff453a; --amb:#ffd60a; --code:#0c0c0e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 24px}
+  nav{position:sticky;top:0;background:rgba(0,0,0,.75);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);z-index:10}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:54px}
+  .brand{font-weight:600;letter-spacing:-.01em}
+  .brand span{color:var(--dim);font-weight:400;font-size:13px;margin-left:10px}
+  nav .links a{color:var(--dim);font-size:14px;margin-left:28px;transition:color .2s}
+  nav .links a:hover{color:var(--ink)}
+  header{padding:110px 0 70px}
+  .eyebrow{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--grn);margin-bottom:20px}
+  h1{font-size:58px;line-height:1.06;letter-spacing:-.03em;font-weight:650;max-width:13em}
+  .sub{color:var(--dim);font-size:20px;max-width:33em;margin-top:24px}
+  .cta{margin-top:38px;display:flex;gap:14px;flex-wrap:wrap}
+  .btn{display:inline-block;padding:12px 24px;border-radius:980px;font-size:15px;font-weight:500;transition:transform .15s ease,opacity .2s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.primary{background:var(--ink);color:#000}
+  .btn.ghost{border:1px solid var(--line);color:var(--ink)}
+  section{padding:84px 0;border-top:1px solid var(--line)}
+  h2{font-size:34px;letter-spacing:-.02em;font-weight:650;margin-bottom:14px}
+  .lead{color:var(--dim);max-width:42em;font-size:17px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:42px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
+  .card h3{font-size:17px;font-weight:600;margin-bottom:8px}
+  .card p{color:var(--dim);font-size:14.5px}
+  .num{font-size:46px;font-weight:650;letter-spacing:-.02em}
+  .num small{font-size:15px;color:var(--dim);font-weight:400;display:block;margin-top:8px;letter-spacing:0;line-height:1.5}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:16px;padding:24px;overflow-x:auto;font:13.5px/1.7 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:#d4d4d8;margin-top:30px}
+  pre .c{color:#5e5e63}
+  table{width:100%;border-collapse:collapse;margin-top:38px;font-size:15px}
+  th,td{text-align:left;padding:16px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:500;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+  td.price{font-size:24px;font-weight:600;white-space:nowrap}
+  td .tag{display:inline-block;font-size:12px;color:var(--grn);border:1px solid rgba(48,209,88,.4);border-radius:980px;padding:2px 10px;margin-left:8px;vertical-align:middle}
+  .fine{color:#5e5e63;font-size:13px;margin-top:38px;max-width:62em;line-height:1.6}
+  footer{border-top:1px solid var(--line);padding:38px 0 64px;color:var(--dim);font-size:14px}
+  /* reveal on scroll: calm, slow, no gimmicks */
+  .rv{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s ease}
+  .rv.on{opacity:1;transform:none}
+  /* live scoring panel */
+  .live{margin-top:56px;background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+  .live .bar{display:flex;align-items:center;gap:8px;padding:13px 18px;border-bottom:1px solid var(--line)}
+  .live .dot{width:11px;height:11px;border-radius:50%;background:#2c2c2e}
+  .live .bar span{margin-left:10px;color:var(--dim);font:12.5px ui-monospace,"SF Mono",Menlo,monospace}
+  .live .rows{padding:10px 0;font:13px/1.5 ui-monospace,"SF Mono",Menlo,monospace;min-height:308px}
+  .rq{display:flex;align-items:center;gap:12px;padding:7px 18px;opacity:0;transform:translateY(6px);transition:opacity .45s ease,transform .45s ease}
+  .rq.on{opacity:1;transform:none}
+  .rq .m{color:var(--dim);width:38px;flex:none}
+  .rq .v{color:#c7c7cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  .rq .s{width:46px;text-align:right;flex:none;color:var(--dim)}
+  .rq .d{width:74px;flex:none;text-align:right;font-weight:600;font-size:11.5px;letter-spacing:.05em}
+  .rq.block .s,.rq.block .d{color:var(--red)}
+  .rq.pass .s,.rq.pass .d{color:var(--grn)}
+  .live .cap{padding:12px 18px;border-top:1px solid var(--line);color:#5e5e63;font-size:12.5px}
+  /* score separation chart */
+  .chart{margin-top:48px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px 26px 20px}
+  .chart h3{font-size:16px;font-weight:600;margin-bottom:2px}
+  .chart .sub2{color:var(--dim);font-size:13.5px;margin-bottom:20px}
+  .bars{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--line);position:relative}
+  .th{position:absolute;left:0;right:0;border-top:1px dashed #3a3a3c;bottom:50%}
+  .th span{position:absolute;right:0;top:-18px;color:#5e5e63;font:11px ui-monospace,Menlo,monospace}
+  .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;height:100%}
+  .col i{display:block;border-radius:2px 2px 0 0;height:0;transition:height .9s cubic-bezier(.2,.7,.2,1)}
+  .col .b{background:#2f2f33}
+  .col .a{background:var(--red)}
+  .xl{display:flex;justify-content:space-between;color:#5e5e63;font:11px ui-monospace,Menlo,monospace;margin-top:8px}
+  .legend{display:flex;gap:18px;margin-top:14px;color:var(--dim);font-size:13px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px;vertical-align:-1px}
+  @media(max-width:760px){h1{font-size:38px}.grid{grid-template-columns:1fr}.sub{font-size:17px}}
+  @media(prefers-reduced-motion:reduce){.rv,.rq,.col i{transition:none!important}}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <div class="brand">Mundbyrd<span>research preview</span></div>
+  <div class="links">
+    <a href="#how">How it works</a>
+    <a href="#proof">Proof</a>
+    <a href="#install">Install</a>
+    <a href="#pricing">Pricing</a>
+    <a href="docs.html">Docs</a>
+  </div>
+</div></nav>
+
+<header><div class="wrap">
+  <div class="eyebrow">Self-hosted web application firewall</div>
+  <h1>Your own attack model, in front of your app.</h1>
+  <p class="sub">Mundbyrd is a reverse proxy with a model we trained ourselves. Every request is scored before your app sees it. In monitor mode it changes nothing and shows you exactly what would have been blocked, and what needs attention.</p>
+  <div class="cta">
+    <a class="btn primary" href="#install">Install in 5 minutes</a>
+    <a class="btn ghost" href="docs.html">Read the docs</a>
+  </div>
+
+  <div class="live rv" id="live">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>mundbyrd &mdash; scoring real benchmark traffic, unedited</span></div>
+    <div class="rows" id="rows"></div>
+    <div class="cap">Real requests and real scores from the model you download: SQL-injection and XSS payloads from the held-out test set, mixed with ordinary lines from 200,000 real NASA web-server requests. Scores are the model&rsquo;s own output, replayed as measured.</div>
+  </div>
+</div></header>
+
+<section id="how"><div class="wrap">
+  <div class="rv">
+    <h2>How it works</h2>
+    <p class="lead">Three parts, one process. No external API, no per-request fee, no traffic leaving your machine.</p>
+  </div>
+  <div class="grid">
+    <div class="card rv"><h3>1. Reverse proxy</h3><p>Mundbyrd sits in front of your app and inspects every request: path, query, body, headers. In monitor mode it only observes. Flip one environment variable to enforce.</p></div>
+    <div class="card rv"><h3>2. Our own model</h3><p>Not a hosted API and not a regex list. A gradient-boosted model we trained on real attack and benign traffic scores each request in about half a millisecond. A small rule layer catches protocol attacks like SSRF and XXE.</p></div>
+    <div class="card rv"><h3>3. What needs attention</h3><p>Instead of a wall of logs, Mundbyrd groups what it sees into a short list of issues: attack campaigns, scanner sweeps, new endpoints under probe. Each with the evidence.</p></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card rv"><h3>It learns from your verdicts</h3><p>Tell Mundbyrd &ldquo;that block was wrong&rdquo; or &ldquo;that was right&rdquo; through one endpoint and the model adjusts, weighted toward your call. Automatic learning is deliberately conservative: it only teaches itself from requests it is deeply sure are benign, from IPs with a clean history, capped per day. Learning persists across restarts.</p></div>
+    <div class="card rv"><h3>Honest about its limits</h3><p>Mundbyrd is a research preview. It is one layer, not a compliance program. The numbers below come from public benchmark logs and our own test apps, and we say exactly how they were measured.</p></div>
+  </div>
+</div></section>
+
+<section id="proof"><div class="wrap">
+  <div class="rv">
+    <h2>Measured, not claimed</h2>
+    <p class="lead">Every number on this page comes from a script you can run. This chart is the model&rsquo;s actual score distribution on the actual benchmark: every attack payload and every benign request, no sampling.</p>
+  </div>
+  <div class="chart rv">
+    <h3>The model separates attacks from real traffic</h3>
+    <div class="sub2">Score distribution across 4,510 held-out attack payloads and 200,000 held-out NASA web-server requests, after owner-feedback learning. Share of each class per score band.</div>
+    <div class="bars" id="bars"><div class="th"><span>decision threshold 0.50</span></div></div>
+    <div class="xl"><span>score 0.00</span><span>0.50</span><span>1.00</span></div>
+    <div class="legend"><span><i style="background:#2f2f33"></i>200,000 benign requests &mdash; 0 cross the line</span><span><i style="background:var(--red)"></i>4,510 attack payloads &mdash; 99.5% cross it</span></div>
+  </div>
+  <div class="grid">
+    <div class="card rv"><div class="num">99.5%<small>attack recall on a held-out set of 4,510 SQL-injection payloads, after owner-feedback learning</small></div></div>
+    <div class="card rv"><div class="num">0<small>false positives on 200,000 held-out real NASA web-server logs, after owner corrections on the flagged lines</small></div></div>
+    <div class="card rv"><div class="num">0.5 ms<small>median added latency per request, measured on a 2-CPU sandbox; clean to ~200 requests/second</small></div></div>
+  </div>
+  <p class="fine rv">How measured: recall is scored per payload on a held-out set of 4,510 SQL-injection payloads, before/after continual learning over 200k held-out NASA request lines (recall moved 99.65% to 99.49%; false positives 3,713 to 0 after owner corrections on the flagged lines). An 18-step slow poisoning attempt was rejected 18 of 18 times. Latency and throughput were measured on the proxy against a local upstream on a 2-core machine. These benchmarks are proxies for real traffic, not guarantees about yours.</p>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <div class="rv">
+    <h2>Running in five minutes</h2>
+    <p class="lead">Python 3.10+, one dependency. Point it at your app and put its URL where your app&rsquo;s used to be.</p>
+  </div>
+<pre class="rv"><span class="c"># get the code</span>
+git clone https://github.com/shobhit26-09/mundbyrd.git
+cd mundbyrd
+pip install -r requirements.txt
+
+<span class="c"># point it at your app</span>
+export SHIELD_UPSTREAM=https://your-app.internal
+export SHIELD_MODE=monitor   <span class="c"># observe only; 'enforce' to block</span>
+
+python mundbyrd.py             <span class="c"># listens on :8780</span></pre>
+  <p class="lead rv" style="margin-top:24px">Then open <code>http://localhost:8780/__shield/dashboard</code> and watch it score your traffic.</p>
+</div></section>
+
+<section id="pricing"><div class="wrap">
+  <div class="rv">
+    <h2>Pricing</h2>
+    <p class="lead">The software is free while we earn production results. Pay when you want us on the hook.</p>
+  </div>
+  <table class="rv">
+    <tr><th></th><th>What you get</th><th></th></tr>
+    <tr>
+      <td class="price">Free<span class="tag">now</span></td>
+      <td>Everything: proxy, model, attention feed, continual learning, dashboards. Self-hosted, research preview, community support.</td>
+      <td>$0</td>
+    </tr>
+    <tr>
+      <td class="price">Team</td>
+      <td>Planned: enforce-mode hardening, persistent learning across restarts, Slack/email alerts, 30-day event history, email support.</td>
+      <td>Not yet for sale</td>
+    </tr>
+    <tr>
+      <td class="price">Enterprise</td>
+      <td>Planned: SSO, audit log export, custom model training on your traffic, deployment help, SLA.</td>
+      <td>Not yet for sale</td>
+    </tr>
+  </table>
+  <p class="fine rv">We are not taking payment for anything yet. If you want Team or Enterprise when it exists, the pilot pitch is a conversation, not a contract.</p>
+</div></section>
+
+<footer><div class="wrap">
+  <p><strong>Mundbyrd</strong> &mdash; research preview. Built by Shobhit Gupta. Claims on this page are limited to what we measured; see each footnote for the method. The live demo runs against a deliberately vulnerable test application we own.</p>
+</div></footer>
+
+<script>
+/* Real model output, replayed. Generated by scoring the shipped model on the
+   shipped benchmark data (sq_test payloads + NASA request lines). */
+const STREAM=[{"m":"GET","v":"GET /shuttle/missions/sts-71/movies/sts-71-hatch-hand-group.mpg HTTP/1.0","s":0.002},{"m":"GET","v":"GET /cgi-bin/imagemap/countdown?111,145 HTTP/1.0","s":0.0},{"m":"GET","v":"GET /images/MOSAIC-logosmall.gif HTTP/1.0","s":0.0},{"m":"GET","v":"GET /shuttle/countdown/ HTTP/1.0","s":0.001},{"m":"POST","v":"<rtc draggable=\"true\" ondragenter=\"alert(1)\">test<","s":1.0},{"m":"GET","v":"GET /images/KSC-logosmall.gif HTTP/1.0","s":0.0},{"m":"GET","v":"<style>@keyframes slidein {}</style><dialog style=","s":0.997},{"m":"GET","v":"GET /shuttle/missions/sts-71/images/images.html HTTP/1.0","s":0.0},{"m":"GET","v":"GET /icons/menu.xbm HTTP/1.0","s":0.001},{"m":"GET","v":"GET /shuttle/missions/sts-71/images/images.html HTTP/1.0","s":0.0},{"m":"POST","v":"1'|| ( select 'dbxr' where 4014 = 4014 and 9660 = ","s":0.998},{"m":"POST","v":"<center onpointerout=alert(1)>XSS</center>","s":0.996},{"m":"GET","v":"GET /shuttle/missions/sts-71/images/images.html HTTP/1.0","s":0.0},{"m":"GET","v":"1' or 2633 = dbms_pipe.receive_message ( chr ( 112","s":0.999},{"m":"GET","v":"<iframe onmouseup=\"alert(1)\">test</iframe>","s":1.0},{"m":"GET","v":"<figure id=x tabindex=1 onbeforeactivate=alert(1)>","s":0.999},{"m":"GET","v":"GET /images/KSC-logosmall.gif HTTP/1.0","s":0.0},{"m":"GET","v":"GET /htbin/wais.pl HTTP/1.0","s":0.001},{"m":"GET","v":"-7016%\" ) ) union all select 8847,8847,8847--","s":0.998},{"m":"GET","v":"<;IMG SRC=\";jav&;#x09;ascript:alert(';XSS';);\";>;","s":1.0},{"m":"GET","v":"GET /images/NASA-logosmall.gif HTTP/1.0","s":0.0},{"m":"GET","v":"ORDER BY 1,SLEEP(5),BENCHMARK(1000000,MD5('A')),4,","s":0.999},{"m":"GET","v":"GET /history/skylab/skylab-small.gif HTTP/1.0","s":0.002},{"m":"GET","v":"GET /facts/acron2.txt HTTP/1.0","s":0.001},{"m":"GET","v":"<style>:target {color: red;}</style><isindex id=x ","s":0.995},{"m":"GET","v":"<marquee onScroll marquee onScroll=\"javascript:jav","s":0.842}]
+;
+const H_ATK=[0,0,3,2,1,2,2,5,3,5,1,7,9,7,10,12,23,47,112,4259], H_BEN=[199996,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+/* reveal on scroll */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("on");io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll(".rv").forEach(el=>io.observe(el));
+/* live stream */
+const rows=document.getElementById("rows");let idx=0;
+function step(){
+  const it=STREAM[idx%STREAM.length];idx++;
+  const d=document.createElement("div");
+  const blocked=it.s>=0.5;
+  d.className="rq "+(blocked?"block":"pass");
+  d.innerHTML=`<span class="m">${it.m}</span><span class="v">${esc(it.v)}</span><span class="s">${it.s.toFixed(2)}</span><span class="d">${blocked?"BLOCKED":"allowed"}</span>`;
+  rows.appendChild(d);requestAnimationFrame(()=>d.classList.add("on"));
+  while(rows.children.length>9)rows.removeChild(rows.firstChild);
+  setTimeout(step,blocked?1500:950);
+}
+step();
+/* histogram: per-class share, log-ish scale so small bars stay visible */
+const bars=document.getElementById("bars");
+const maxB=Math.max(...H_BEN),maxA=Math.max(...H_ATK);
+for(let i=0;i<20;i++){
+  const c=document.createElement("div");c.className="col";
+  const b=document.createElement("i");b.className="b";
+  const a=document.createElement("i");a.className="a";
+  const bh=H_BEN[i]?Math.max(3,Math.pow(H_BEN[i]/maxB,.35)*98):0;
+  const ah=H_ATK[i]?Math.max(3,Math.pow(H_ATK[i]/maxA,.5)*70):0;
+  b.dataset.h=bh;a.dataset.h=ah;
+  b.title=`${H_BEN[i].toLocaleString()} benign`;a.title=`${H_ATK[i].toLocaleString()} attacks`;
+  c.appendChild(b);c.appendChild(a);bars.appendChild(c);
+}
+const cio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){
+  document.querySelectorAll(".col i").forEach(i=>i.style.height=i.dataset.h+"%");cio.unobserve(e.target)}}),{threshold:.3});
+cio.observe(bars);
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+{
+ "per_transform": {
+  "plain": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "mixedcase": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "upper": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "urlenc": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "double-urlenc": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "partial-enc": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "sql-comment": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "ws-variant": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "null-byte": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "fullwidth": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "backslash": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  }
+ },
+ "overall": {
+  "detected": 242,
+  "total": 242,
+  "rate": 1.0
+ }
+}

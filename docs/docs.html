@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mundbyrd — Docs</title>
+<style>
+  :root{--bg:#000;--panel:#0a0a0c;--line:#1b1b1f;--ink:#f5f5f7;--dim:#86868b;--acc:#30d158;--code:#0d0d0f}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--ink)}
+  .wrap{max-width:760px;margin:0 auto;padding:0 24px}
+  nav{border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:52px}
+  .brand{font-weight:600}.brand a{color:var(--dim);font-weight:400;font-size:14px;margin-left:12px}
+  h1{font-size:36px;letter-spacing:-.02em;margin:64px 0 12px}
+  h2{font-size:22px;letter-spacing:-.01em;margin:48px 0 10px}
+  p{color:var(--dim);margin:10px 0}
+  p b,li b{color:var(--ink);font-weight:600}
+  code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font:13.5px ui-monospace,"SF Mono",Menlo,monospace;color:#d4d4d8}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:14px;padding:20px 22px;overflow-x:auto;font:13.5px/1.7 ui-monospace,"SF Mono",Menlo,monospace;color:#d4d4d8;margin:16px 0}
+  pre .c{color:#636366}
+  table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:500;font-size:12.5px;text-transform:uppercase;letter-spacing:.08em}
+  li{color:var(--dim);margin:6px 0 6px 20px}
+  footer{border-top:1px solid var(--line);margin-top:70px;padding:30px 0 50px;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <div class="brand">Mundbyrd <a href="index.html">← back to site</a></div>
+  <div class="brand" style="font-weight:400;font-size:13px;color:var(--dim)">research preview</div>
+</div></nav>
+
+<div class="wrap">
+<h1>Docs</h1>
+<p>Everything Mundbyrd exposes, and the two knobs that matter. Research preview: endpoints are stable enough to try, not yet versioned.</p>
+
+<h2>Configuration</h2>
+<table>
+  <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
+  <tr><td><code>SHIELD_UPSTREAM</code></td><td>required</td><td>Where good traffic goes. Your app's real URL.</td></tr>
+  <tr><td><code>SHIELD_MODE</code></td><td><code>monitor</code></td><td><code>monitor</code> logs and scores but never blocks. <code>enforce</code> returns 403 for requests scored as attacks.</td></tr>
+  <tr><td><code>PORT</code> / <code>HOST</code></td><td><code>8780</code> / <code>127.0.0.1</code></td><td>Where Mundbyrd listens.</td></tr>
+</table>
+
+<h2>Endpoints</h2>
+<table>
+  <tr><th>Path</th><th>What it returns</th></tr>
+  <tr><td><code>/__shield/dashboard</code></td><td>Live request feed: score, decision, reason. The page from the demo.</td></tr>
+  <tr><td><code>/__shield/api</code></td><td>The same data as JSON: rolling stats plus the last 40 scored requests.</td></tr>
+  <tr><td><code>/__attention</code></td><td>The "what needs attention" feed: issues grouped from raw events (campaigns, sweeps, probes), with evidence.</td></tr>
+  <tr><td><code>/__attention/api</code></td><td>Issue list as JSON, for wiring into your own alerts.</td></tr>
+  <tr><td><code>/__shield/learn</code></td><td>Continual-learning counters: owner verdicts applied, auto-learn accept/reject counts.</td></tr>
+  <tr><td><code>POST /__shield/feedback</code></td><td>Your verdict on a decision. Teaches the model. See below.</td></tr>
+</table>
+
+<h2>Teaching Mundbyrd</h2>
+<p>When Mundbyrd gets one wrong, correct it once and the model adjusts:</p>
+<pre>curl -X POST http://localhost:8780/__shield/feedback \
+  -H 'Content-Type: application/json' \
+  -d '{"value":"q=select size from options", "verdict":"blocked_wrong"}'</pre>
+<p><b>verdict</b> is <code>blocked_wrong</code> (that was fine, let it through) or <code>blocked_right</code> (good catch). Owner verdicts are weighted 5x over anything Mundbyrd teaches itself.</p>
+<p>Automatic learning is conservative by design. Mundbyrd only self-learns from a request when all of these hold:</p>
+<li>the model scores it deeply benign (below -1 on its internal margin),</li>
+<li>the source IP has a clean recent history,</li>
+<li>fewer than 50 auto-learns already happened that day.</li>
+<p>In testing, an 18-step slow poisoning drip was rejected 18 of 18 times under these rules. Learning state currently lives in memory and resets on restart; persistence is on the Team roadmap.</p>
+
+<h2>Running it in front of your app</h2>
+<pre><span class="c"># typical layout</span>
+internet → shield (:8780) → your app (SHIELD_UPSTREAM)</pre>
+<p>Start in <code>monitor</code>. Watch the dashboard against your real traffic. When the false-positive rate on <i>your</i> logs looks right, switch to <code>enforce</code>. Mundbyrd adds ~0.5 ms median latency per request and held ~200 rps clean on a 2-CPU box in our tests.</p>
+
+<footer>Mundbyrd — research preview. Self-hosted; no traffic leaves your infrastructure.</footer>
+</div>
+</body>
+</html>

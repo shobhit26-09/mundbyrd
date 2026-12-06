@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>What needs attention</title>
+<style>:root{--bg:#000;--panel:#0a0a0c;--line:#1b1b1f;--ink:#f5f5f7;--dim:#86868b;--red:#ff453a;--amb:#ffd60a;--grn:#30d158}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.w{max-width:840px;margin:0 auto;padding:64px 24px}
+h1{font:650 46px/1.07 -apple-system,"SF Pro Display",Inter,sans-serif;letter-spacing:-.025em;margin:0 0 10px}
+p.l{font-size:19px;color:var(--dim);margin:0 0 38px;letter-spacing:-.01em}
+.c{display:flex;gap:20px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px 24px;margin-bottom:14px;opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s ease}
+.c.on{opacity:1;transform:none}
+.n{font:650 34px/1 -apple-system,sans-serif;color:#2c2c2e;width:34px;flex:none}
+.c.t1 .n{color:var(--red)}
+.c h3{margin:0 0 4px;font:600 21px/1.25 -apple-system,"SF Pro Display",sans-serif;letter-spacing:-.015em}
+.c p{margin:0;color:var(--dim);font-size:15.5px}
+.tag{display:inline-block;font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;padding:5px 9px;border-radius:7px;margin-bottom:10px}
+.s{background:rgba(255,69,58,.12);color:var(--red)}
+.o{background:rgba(255,214,10,.12);color:var(--amb)}
+.l2{background:#1c1c20;color:var(--dim)}
+.f{margin-top:32px;font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:16px}
+.err{color:var(--red);font-size:14px;padding:18px 0}
+@media(prefers-reduced-motion:reduce){.c{transition:none;opacity:1;transform:none}}
+</style>
+<div class="w"><h1>What needs attention</h1><p class="l" id="sub">Reading your traffic…</p><div id="list"></div><div class="f" id="f"></div><div class="err" id="err" style="display:none"></div></div>
+<script>
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const T=new URLSearchParams(location.search).get('token')||'';
+const q=u=>T?u+(u.includes('?')?'&':'?')+'token='+encodeURIComponent(T):u;
+const TAG={leak:['Security','s'],attack_campaign:['Security','s'],probing:['Security','s'],bruteforce:['Security','s'],checkout_errors:['Revenue','o'],error_spike:['Reliability','o'],slow:['Speed','l2'],noise:['Low priority','l2']};
+fetch(q('/__attention/api')).then(r=>{
+  if(r.status===401){err.style.display='block';err.textContent='Unauthorized. Open this page with its dashboard token.';throw new Error('401')}
+  return r.json()}).then(r=>{
+  sub.textContent=`${r.issues.length} issue${r.issues.length===1?'':'s'} found in the recent traffic. Top ${Math.min(5,r.issues.length)} shown.`;
+  r.issues.slice(0,5).forEach((it,i)=>{
+    const t=TAG[it.kind]||['Info','l2'];
+    const c=document.createElement('div');c.className='c'+(i===0?' t1':'');
+    c.innerHTML=`<div class="n">${i+1}</div><div><span class="tag ${t[1]}">${t[0]}</span><h3>${esc(it.title)}</h3><p>${esc(it.why)}</p></div>`;
+    list.appendChild(c);setTimeout(()=>c.classList.add('on'),80*i);
+  });
+  f.textContent='Ranking is rule-based on top of our attack model. Monitor mode on our own site - nothing is blocked. Research preview.';
+});
+</script>

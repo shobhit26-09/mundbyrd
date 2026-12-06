@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mundbyrd</title>
+<style>:root{--bg:#000;--panel:#0a0a0c;--line:#1b1b1f;--ink:#f5f5f7;--dim:#86868b;--red:#ff453a;--grn:#30d158}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.w{max-width:1080px;margin:0 auto;padding:52px 24px}
+.hd{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:34px}
+h1{font:650 40px/1.1 -apple-system,"SF Pro Display",Inter,sans-serif;letter-spacing:-.025em;margin:0}
+p.l{color:var(--dim);font-size:15px;margin:6px 0 0}
+.pill{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--grn);border:1px solid rgba(48,209,88,.35);border-radius:980px;padding:6px 12px;white-space:nowrap}
+.pill.en{color:var(--red);border-color:rgba(255,69,58,.4)}
+.k{display:flex;gap:14px;margin-bottom:26px;flex-wrap:wrap}
+.c{flex:1;min-width:180px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
+.c b{display:block;font:650 42px/1.1 -apple-system,sans-serif;letter-spacing:-.02em}
+.c span{color:var(--dim);font-size:13px}
+.c.red b{color:var(--red)}.c.grn b{color:var(--grn)}
+.spark{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 22px 10px;margin-bottom:26px}
+.spark .t{color:var(--dim);font-size:12.5px;margin-bottom:8px}
+canvas{display:block;width:100%;height:64px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:13.5px}
+th{text-align:left;color:var(--dim);font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;padding:12px 16px;border-bottom:1px solid var(--line)}
+td{padding:11px 16px;border-bottom:1px solid #141417;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.new{animation:fade .6s ease}
+@keyframes fade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.p{font:12px ui-monospace,Menlo,monospace;word-break:break-all;color:#c7c7cc}
+.b{color:var(--red);font-weight:600}.a{color:var(--grn);font-weight:600}
+.d{color:var(--dim);font-size:12.5px;white-space:nowrap}
+.sb{width:90px;height:5px;background:#1c1c20;border-radius:3px;overflow:hidden;margin-top:4px}
+.sb i{display:block;height:100%;border-radius:3px}
+.err{color:var(--red);font-size:14px;padding:18px 0}
+@media(max-width:720px){.k{flex-direction:column}}
+</style>
+<div class="w">
+  <div class="hd"><div><h1>Mundbyrd</h1><p class="l">Every request scored by our own model before it reaches the app. Monitor mode: nothing is blocked.</p></div><span class="pill" id="mode">monitor</span></div>
+  <div class="k">
+    <div class="c"><b id="all">0</b><span>requests inspected</span></div>
+    <div class="c red"><b id="bl">0</b><span>flagged as attack</span></div>
+    <div class="c grn"><b id="al">0</b><span>allowed</span></div>
+    <div class="c"><b id="ms">&ndash;</b><span>median score time</span></div>
+  </div>
+  <div class="spark"><div class="t">Requests per minute, from the live log</div><canvas id="sp" width="1200" height="64"></canvas></div>
+  <table><thead><tr><th>Time</th><th>Request</th><th>Score</th><th>Decision</th><th>Why</th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="err" id="err" style="display:none"></div>
+</div>
+<script>
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const T=new URLSearchParams(location.search).get('token')||'';
+const q=u=>T?u+(u.includes('?')?'&':'?')+'token='+encodeURIComponent(T):u;
+let seen=0;
+async function tick(){
+  let r;
+  try{r=await fetch(q('/__shield/api'))}catch(e){return}
+  if(r.status===401){err.style.display='block';err.textContent='Unauthorized. Open this page with its dashboard token.';return}
+  const d=await r.json(),b=d.stat.blocked||0,a=d.stat.allowed||0,fg=d.stat.flagged||0;
+  mode.textContent=d.mode==='block'?'enforce':'monitor';mode.className='pill'+(d.mode==='block'?' en':'');
+  all.textContent=(a+b).toLocaleString();bl.textContent=fg.toLocaleString();al.textContent=a.toLocaleString();
+  const mss=d.log.map(l=>l.ms).filter(x=>typeof x==='number').sort((x,y)=>x-y);
+  ms.textContent=mss.length?mss[Math.floor(mss.length/2)].toFixed(1)+' ms':'–';
+  const fresh=d.log.length>seen;
+  rows.innerHTML=d.log.map(l=>{const att=l.score>=0.5;return `<tr><td class="d">${l.t}</td><td class="p">${l.m} ${esc(l.path)} ${esc(l.body)}</td><td>${l.score.toFixed(2)}<div class="sb"><i style="width:${Math.round(l.score*100)}%;background:${att?'var(--red)':'var(--grn)'}"></i></div></td><td class="${att?'b':'a'}">${l.blocked?'Blocked':att?'Would block':'Allowed'}</td><td class="d">${esc(l.why)}</td></tr>`}).join('');
+  if(fresh&&seen){const f=rows.firstChild;if(f)f.classList.add('new')}
+  seen=d.log.length;
+  spark(d.log);
+}
+function spark(log){
+  const cv=document.getElementById('sp'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const bins=new Array(60).fill(0);
+  log.forEach(l=>{const p=l.t.split(':');const m=(+p[0])*60+(+p[1]);bins[m%60]++});
+  const mx=Math.max(1,...bins);
+  bins.forEach((v,i)=>{if(!v)return;const h=Math.max(2,v/mx*(H-8));ctx.fillStyle='rgba(48,209,88,.55)';ctx.fillRect(i*(W/60),H-h,W/60-3,h)});
+}
+tick();setInterval(tick,1500)
+</script>

