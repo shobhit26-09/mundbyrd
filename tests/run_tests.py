@@ -9,7 +9,11 @@ def check(name, ok, detail=""):
     (PASS if ok else FAIL).append(name)
     print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
 
-os.chdir(tempfile.mkdtemp(prefix="mundbyrd-test-"))  # runtime artifacts land in a temp dir
+TMPD = tempfile.mkdtemp(prefix="mundbyrd-test-")  # runtime artifacts land in a temp dir
+os.chdir(TMPD)
+os.environ["SHIELD_EVENTS"] = os.path.join(TMPD, "events.jsonl")
+os.environ["SHIELD_ADAPT_STATE"] = os.path.join(TMPD, "adapt_state.json")
+os.environ["MODEL_ADAPTED"] = os.path.join(TMPD, "model_adapted.pkl")
 mod = importlib.import_module("mundbyrd")
 
 # 1 evasion corpus
@@ -39,7 +43,7 @@ check("owner feedback corrects the model", score(v) < mod.TH, f"score now {score
 # 4 persistence round trip
 mod.ADAPT.save()
 ok_state = os.path.exists(mod.ADAPT_STATE) and os.path.exists(mod.ADAPTED_MODEL)
-check("learning state persists to disk", ok_state)
+check("learning state persists to disk (isolated temp paths)", ok_state and mod.ADAPTED_MODEL.startswith(TMPD))
 
 # 5 live boot: proxy, block, auth, rate limit
 UP_PORT, SH_PORT, TOK = 8931, 8930, "tok123"

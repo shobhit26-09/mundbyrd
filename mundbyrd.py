@@ -9,19 +9,19 @@ socket.getaddrinfo=lambda *a,**k:[r for r in _ga(*a,**k) if r[0]==socket.AF_INET
 from sklearn.feature_extraction.text import HashingVectorizer
 from feats import dec
 from shield_rules import rule_reasons
-D=os.path.dirname(os.path.abspath(__file__))
-ADAPTED_MODEL=D+"/"+os.environ.get("MODEL_ADAPTED","model_adapted.pkl")
-tf,clf=pickle.load(open(D+"/"+os.environ.get("MODEL_PATH","model.pkl"),"rb"))
+import config
+D=config.D;ADAPTED_MODEL=config.ADAPTED_MODEL;ADAPT_STATE=config.ADAPT_STATE
+tf,clf=pickle.load(open(config.MODEL_PATH,"rb"))
 if os.path.exists(ADAPTED_MODEL):
     try:clf=pickle.load(open(ADAPTED_MODEL,"rb"))
     except Exception:pass  # corrupt adapted model: fall back to the shipped one
 hv=HashingVectorizer(analyzer="char",ngram_range=(2,5),n_features=2**20,alternate_sign=False,norm=None)
-UPSTREAM=os.environ.get("SHIELD_UPSTREAM","http://127.0.0.1:8781");TH=float(os.environ.get("SHIELD_TH","0.6"))  # 0.6: knee of the measured recall/FPR tradeoff (see README "Operating point")
-LOG=deque(maxlen=500);MODE=os.environ.get("SHIELD_MODE","block");EVENTS=open(os.path.join(D,"events.jsonl"),"a");STAT=defaultdict(int);HITS=defaultdict(deque)
-MAX_BODY=int(os.environ.get("SHIELD_MAX_BODY","1048576"))  # bodies past 1 MB are truncated for scoring; the proxy forwards the read part
-DASH_TOKEN=os.environ.get("SHIELD_DASH_TOKEN","")  # when set, /__shield and /__attention require ?token= or Authorization: Bearer
-ALERT_WEBHOOK=os.environ.get("SHIELD_ALERT_WEBHOOK","")  # POST JSON to this URL on blocked attacks and leaks (throttled)
-ALERT_MIN=float(os.environ.get("SHIELD_ALERT_MIN_INTERVAL","300"))  # seconds between alerts of the same kind
+UPSTREAM=config.UPSTREAM;TH=config.TH
+LOG=deque(maxlen=500);MODE=config.MODE;EVENTS=open(config.EVENTS_PATH,"a");STAT=defaultdict(int);HITS=defaultdict(deque)
+MAX_BODY=config.MAX_BODY
+DASH_TOKEN=config.DASH_TOKEN
+ALERT_WEBHOOK=config.ALERT_WEBHOOK
+ALERT_MIN=config.ALERT_MIN
 ALERT_LAST=defaultdict(float)
 def alert(kind,payload):
     if not ALERT_WEBHOOK:return
@@ -44,8 +44,6 @@ def dash_ok(s):
     auth=s.headers.get("Authorization","")
     if auth.startswith("Bearer "):tok=auth[7:]
     return bool(tok) and tok==DASH_TOKEN
-ADAPT_STATE=D+"/adapt_state.json"
-
 class Adapt:
     """Defensive continual learning: online updates with anti-poisoning gates.
     Auto-learn only from deep-benign traffic (score < -1) from clean IPs, capped per IP.
@@ -185,7 +183,7 @@ class P(BaseHTTPRequestHandler):
             s.send_response(200);s.send_header("Content-Type","application/json");s.send_header("Content-Length",str(len(out)));s.end_headers();s.wfile.write(out);return
         if s.path.startswith("/__attention/api"):
             from monitor import build_issues
-            p=os.path.join(D,"events.jsonl");ev=[json.loads(l) for l in tail_lines(p,5000)] if os.path.exists(p) else []
+            p=config.EVENTS_PATH;ev=[json.loads(l) for l in tail_lines(p,5000)] if os.path.exists(p) else []
             iss=build_issues(ev);b=json.dumps({"events":len(ev),"issues":iss[:8]}).encode();s.send_response(200);s.send_header("Content-Type","application/json");s.end_headers();s.wfile.write(b);return
         if s.path.startswith("/__attention"):
             s.send_response(200);s.send_header("Content-Type","text/html");s.end_headers();s.wfile.write(open(D+"/attention.html","rb").read());return
@@ -199,8 +197,8 @@ if __name__=="__main__":
     import atexit,signal
     atexit.register(ADAPT.save)
     signal.signal(signal.SIGTERM,lambda *a:(ADAPT.save(),os._exit(0)))
-    srv=ThreadingHTTPServer((os.environ.get("HOST","127.0.0.1"),int(os.environ.get("PORT","8780"))),P)
-    CERT,KEY=os.environ.get("SHIELD_TLS_CERT",""),os.environ.get("SHIELD_TLS_KEY","")
+    srv=ThreadingHTTPServer((config.HOST,config.PORT),P)
+    CERT,KEY=config.TLS_CERT,config.TLS_KEY
     if CERT and KEY:
         import ssl
         ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.load_cert_chain(CERT,KEY);srv.socket=ctx.wrap_socket(srv.socket,server_side=True)
