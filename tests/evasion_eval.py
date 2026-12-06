@@ -57,9 +57,31 @@ def t_fullwidth(s):  # unicode homoglyph: full-width ASCII
     return "".join(chr(0xFF01 + ord(c) - 0x21) if 0x21 <= ord(c) <= 0x7E else c for c in s)
 def t_backslash(s):  # backslash before quotes
     return s.replace("'", "\\'")
+def t_versioned_comment(s):  # MySQL versioned comments hide keywords from naive filters: /*!UNION*/
+    out = []
+    for w in s.split(" "):
+        core = w.strip("'")
+        if core.upper() in ("UNION","SELECT","FROM","WHERE","DROP","TABLE","AND","OR"):
+            out.append(w.replace(core, "/*!" + core.upper() + "*/"))
+        else:
+            out.append(w)
+    return " ".join(out)
+def t_space_plus(s):  # '+' for space: valid in query strings, slips space-based tokenizers
+    return s.replace(" ", "+")
+def t_overlong(s):  # overlong UTF-8 for '/' in traversal: %c0%af
+    return s.replace("/", "%c0%af").replace("\\", "%c0%af")
+def t_crlf(s):  # CRLF injection appended to the value
+    return s + "%0d%0aX-Injected: 1"
+def t_nested_jndi(s):  # nested-placeholder JNDI obfuscation
+    return s.replace("${jndi:", "${${lower:j}ndi:")
 
-TRANSFORMS = [t_identity, t_case, t_upper, t_enc1, t_enc2, t_mixed_enc, t_comment, t_ws, t_null, t_fullwidth, t_backslash]
-TNAMES = ["plain", "mixedcase", "upper", "urlenc", "double-urlenc", "partial-enc", "sql-comment", "ws-variant", "null-byte", "fullwidth", "backslash"]
+TRANSFORMS = [t_identity, t_case, t_upper, t_enc1, t_enc2, t_mixed_enc, t_comment, t_ws, t_null, t_fullwidth, t_backslash,
+              t_versioned_comment, t_space_plus, t_overlong, t_crlf, t_nested_jndi]
+TNAMES = ["plain", "mixedcase", "upper", "urlenc", "double-urlenc", "partial-enc", "sql-comment", "ws-variant", "null-byte", "fullwidth", "backslash",
+          "versioned-comment", "space-plus", "overlong-utf8", "crlf-append", "nested-jndi"]
+
+# body placement: the same payloads sent in form and JSON bodies, not the query string
+PLACEMENTS = ["query", "form-body", "json-body"]
 
 def run(mod_name="mundbyrd"):
     import importlib
@@ -76,6 +98,18 @@ def run(mod_name="mundbyrd"):
             if reasons: det += 1
             else: missed.append(b[:40])
         rows[tn] = {"detected": det, "total": tot, "missed": missed}
+    for pl in ("form-body", "json-body"):
+        det = 0; tot = 0; missed = []
+        for b in BASE:
+            if pl == "form-body":
+                body = urllib.parse.urlencode({"q": b})
+            else:
+                body = json.dumps({"q": b, "note": "hi"})
+            reasons, ml, worst, vals = mod.inspect("POST", "/login", body, "Mozilla/5.0", "9.9.9.9")
+            tot += 1
+            if reasons: det += 1
+            else: missed.append(b[:40])
+        rows[pl] = {"detected": det, "total": tot, "missed": missed}
     overall_d = sum(r["detected"] for r in rows.values()); overall_t = sum(r["total"] for r in rows.values())
     return {"per_transform": rows, "overall": {"detected": overall_d, "total": overall_t, "rate": round(overall_d / overall_t, 4)}}
 
