@@ -11,7 +11,10 @@ from feats import dec
 from shield_rules import rule_reasons
 import config
 D=config.D;ADAPTED_MODEL=config.ADAPTED_MODEL;ADAPT_STATE=config.ADAPT_STATE
-tf,clf=pickle.load(open(config.MODEL_PATH,"rb"))
+pk=pickle.load(open(config.MODEL_PATH,"rb"))
+tf,clf=pk[0],pk[1]
+tfp=clfp=None
+if len(pk)==4:tfp,clfp=pk[2],pk[3]  # optional path-only channel (model v7+): scores dec(path) alongside values
 if os.path.exists(ADAPTED_MODEL):
     try:clf=pickle.load(open(ADAPTED_MODEL,"rb"))
     except Exception:pass  # corrupt adapted model: fall back to the shipped one
@@ -101,6 +104,9 @@ def inspect(method,rawpath,body,ua,ip):
     else:pairs+=parse_qsl(body,keep_blank_values=True)
     vals=[dec(v) for _,v in pairs]+[dec(u.query)] if pairs else []
     ml,worst=score_values(vals)
+    if clfp is not None:
+        ps=float(clfp.predict_proba(tfp.transform(hv.transform([dec(u.path)])))[:,1][0])
+        if ps>=config.PATH_TH and ps>ml:ml,worst=ps,dec(u.path)  # path-only probes (LFI/RFI scans) carry no values; the path channel sees them, at a higher bar
     if ml>=TH:reasons.append(f"model: {ml:.2f} attack-like input")
     reasons+=rule_reasons(dec(rawpath)+" "+" ".join(vals),ua)
     now=time.time();h=HITS[ip];h.append(now)

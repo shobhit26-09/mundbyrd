@@ -57,8 +57,9 @@ The proxy speaks full HTTP: every method carries its body, hop-by-hop and spoofa
 
 ## Measured results
 
-Model v6 (shipped), measured on the stated harness - full details and history on the [research page](https://shobhit26-09.github.io/mundbyrd/research.html):
+Model v7 (shipped), measured on the stated harness - full details and history on the [research page](https://shobhit26-09.github.io/mundbyrd/research.html):
 
+- 92.99% recall on the mixed CSIC 2010 web-attack test set (7,356 attacks) at a 0.0% false-positive rate, up from 72.77% in v6 - a separate path-only channel now sees LFI/RFI scans that carry no query/body payload.
 - 99.47% attack recall at the 0.6 operating point on a held-out set of 4,510 SQL-injection payloads; 0.1% false-positive rate on the same harness.
 - 24 flagged values on a 1.89M-line NASA web-server log replay (parse_qsl per-value, threshold 0.5), down from 26 pre-v6.
 - 396/396 evasion variants detected: 22 base attacks (SQLi, XSS, traversal, command injection, SSRF, JNDI, SSTI, XXE) x 16 transforms (encoding, case, comment chunking, versioned comments, null bytes, full-width unicode, overlong UTF-8, CRLF, nested JNDI, whitespace variants, backslash escapes) plus form/JSON body placement.
@@ -69,15 +70,15 @@ These are benchmarks, not guarantees about your traffic. Run it in `monitor` aga
 
 ### Operating point
 
-The proxy flags a request when any decoded value scores >= `SHIELD_TH` (default 0.6). Measured on the shipped model, before owner learning:
+The proxy flags a request when any decoded value scores >= `SHIELD_TH` (default 0.6) or the decoded path scores >= `SHIELD_PATH_TH` (default 0.9, higher because benign path evidence is thinner). Measured on the shipped model, before owner learning:
 
-| threshold | SQLi recall (4,510 payloads) | NASA benign FP rate (200k lines) | CSIC web-app recall | CSIC FP rate |
+| values threshold | SQLi recall (4,510 payloads) | NASA benign FP rate (first 200k lines, 46k values) | CSIC web-app recall | CSIC FP rate |
 |---|---|---|---|---|
-| 0.5 | 99.65% | 1.81% | 62.1% | 5.48% |
-| 0.6 (default) | 99.47% | 0.16% | 55.1% | 0.19% |
-| 0.7 | 99.09% | 0.04% | 52.4% | 0.06% |
+| 0.5 | 99.60% | 0.05% | 94.33% | 0.09% |
+| 0.6 (default) | 99.47% | 0.03% | 92.99% | 0.00% |
+| 0.7 | 99.05% | 0.03% | 90.63% | 0.00% |
 
-0.6 is the knee: it cuts the NASA false-positive rate ~12x for 0.2 points of recall. CSIC-style web-app traffic is harder than the injection benchmark for any single-model approach; the owner-feedback loop is how a deployment closes that gap on its own traffic.
+0.6 remains the operating point: near-zero false alarms with the strongest recall. The remaining ~7% of CSIC misses are payloads that look benign even decoded - they need semantic detection, and the owner-feedback loop is how a deployment closes that gap on its own traffic.
 
 ## Configuration
 

@@ -37,11 +37,73 @@
 <h1>Docs</h1>
 <p>Everything Mundbyrd exposes, and the two knobs that matter. Research preview: endpoints are stable enough to try, not yet versioned.</p>
 
+<h2>Architecture</h2>
+<p>One small process sits in front of your app. Every request is parsed, its user-controlled values (query, body, and path) are decoded, and a trained linear model plus a deterministic rule layer score it before it can reach your code.</p>
+<svg viewBox="0 0 720 380" width="100%" role="img" aria-label="Mundbyrd architecture: client to proxy to app, with learning loop" style="margin:24px 0;background:var(--panel);border:1px solid var(--line);border-radius:16px">
+  <defs>
+    <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#86868b"/></marker>
+    <marker id="arg" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#30d158"/></marker>
+  </defs>
+  <style>
+    .box{fill:#0d0d0f;stroke:#2a2a2e;rx:12}
+    .t{fill:#f5f5f7;font:600 13px -apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',sans-serif}
+    .d{fill:#86868b;font:11.5px -apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',sans-serif}
+    .m{fill:#d4d4d8;font:11.5px ui-monospace,'SF Mono',Menlo,monospace}
+    .ln{stroke:#86868b;stroke-width:1.2;fill:none}
+    .lng{stroke:#30d158;stroke-width:1.2;fill:none}
+    .dash{stroke-dasharray:4 4}
+  </style>
+
+  <!-- client -->
+  <rect class="box" x="16" y="140" width="120" height="64" rx="12"/>
+  <text class="t" x="76" y="168" text-anchor="middle">client</text>
+  <text class="d" x="76" y="188" text-anchor="middle">browser / bot</text>
+
+  <!-- proxy -->
+  <rect x="196" y="36" width="330" height="276" rx="16" fill="#0d0d0f" stroke="#2a2a2e"/>
+  <text class="t" x="216" y="64">mundbyrd proxy</text>
+  <text class="d" x="216" y="82">one process, in front of your app</text>
+
+  <rect class="box" x="216" y="96" width="290" height="44" rx="10"/>
+  <text class="m" x="232" y="122">1 · parse + double-decode values</text>
+  <text class="d" x="232" y="136" style="font-size:10.5px">query, body, and path — what the model sees</text>
+
+  <rect class="box" x="216" y="152" width="290" height="44" rx="10"/>
+  <text class="m" x="232" y="178">2 · score</text>
+  <text class="d" x="232" y="192" style="font-size:10.5px">char n-gram linear model + deterministic rules</text>
+
+  <rect class="box" x="216" y="208" width="290" height="44" rx="10"/>
+  <text class="m" x="232" y="234">3 · decide</text>
+  <text class="d" x="232" y="248" style="font-size:10.5px">score ≥ threshold or rule hit → block · else forward</text>
+
+  <text class="d" x="216" y="292" style="font-size:10.5px">~0.5 ms added latency · block or monitor mode</text>
+
+  <!-- app -->
+  <rect class="box" x="584" y="140" width="120" height="64" rx="12"/>
+  <text class="t" x="644" y="168" text-anchor="middle">your app</text>
+  <text class="d" x="644" y="188" text-anchor="middle">unchanged</text>
+
+  <!-- arrows -->
+  <path class="ln" d="M136 168 L192 168" marker-end="url(#ar)"/>
+  <text class="d" x="164" y="156" text-anchor="middle" style="font-size:10.5px">request</text>
+  <path class="lng" d="M526 168 L580 168" marker-end="url(#arg)"/>
+  <text class="d" x="553" y="156" text-anchor="middle" style="font-size:10.5px;fill:#30d158">clean</text>
+  <path class="ln dash" d="M196 240 L140 200" marker-end="url(#ar)"/>
+  <text class="d" x="152" y="232" text-anchor="middle" style="font-size:10.5px">403</text>
+
+  <!-- learning loop -->
+  <rect x="196" y="330" width="330" height="40" rx="10" fill="none" stroke="#2a2a2e" stroke-dasharray="4 4"/>
+  <text class="d" x="361" y="354" text-anchor="middle">learns: your verdicts (×5) + gated self-learning · dashboard is read-only</text>
+  <path class="ln dash" d="M361 330 L361 314" marker-end="url(#ar)"/>
+</svg>
+
 <h2>Configuration</h2>
 <table>
   <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
   <tr><td><code>SHIELD_UPSTREAM</code></td><td>required</td><td>Where good traffic goes. Your app's real URL.</td></tr>
   <tr><td><code>SHIELD_MODE</code></td><td><code>monitor</code></td><td><code>monitor</code> logs and scores but never blocks. <code>enforce</code> returns 403 for requests scored as attacks.</td></tr>
+  <tr><td><code>SHIELD_TH</code></td><td><code>0.6</code></td><td>Score that flags a decoded query/body value.</td></tr>
+  <tr><td><code>SHIELD_PATH_TH</code></td><td><code>0.9</code></td><td>Higher bar for the path-only channel (benign paths have thinner evidence).</td></tr>
   <tr><td><code>PORT</code> / <code>HOST</code></td><td><code>8780</code> / <code>127.0.0.1</code></td><td>Where Mundbyrd listens.</td></tr>
 </table>
 

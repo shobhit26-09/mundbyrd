@@ -22,6 +22,7 @@ TLS_KEY = os.environ.get("SHIELD_TLS_KEY", "")
 
 # detection threshold: 0.6 is the knee of the measured recall/FPR tradeoff (see README "Operating point")
 TH = float(os.environ.get("SHIELD_TH", "0.6"))
+PATH_TH = float(os.environ.get("SHIELD_PATH_TH", "0.9"))  # higher bar for the path-only channel: benign paths have thinner evidence
 
 # dashboard + alerting
 DASH_TOKEN = os.environ.get("SHIELD_DASH_TOKEN", "")   # when set, /__shield and /__attention require ?token= or Bearer

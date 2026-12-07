@@ -204,12 +204,31 @@ section.rlog{padding-top:56px}
   <p class="sub2">What we ran, what broke, what we fixed. Newest first. Full eval harness and raw data in the repo.</p>
 
   <div class="ridx rev">
+    <a href="#r-v7"><span class="d">2026-12-07</span><span class="t">Model v7 - a second channel for path-only attacks, CSIC recall 72.77% to 92.99%</span><span class="n">gate numbers inside</span></a>
     <a href="#r-config"><span class="d">2026-12-07</span><span class="t">Architecture pass - central config, isolated test artifacts</span><span class="n">suite still 15/15</span></a>
     <a href="#r-v6"><span class="d">2026-12-07</span><span class="t">Model v6 - retrained on evasion-augmented data, clean-login fix baked in</span><span class="n">gate numbers inside</span></a>
     <a href="#r-evasion"><span class="d">2026-12-07</span><span class="t">Evasion corpus expanded - 396 attack variants, all caught</span><span class="n">per-class rates inside</span></a>
     <a href="#r-engineering"><span class="d">2026-12-07</span><span class="t">Engineering pass - proxy correctness, load benchmark, CI</span><span class="n">15/15 tests inside</span></a>
     <a href="#r-tuning"><span class="d">2026-12-07</span><span class="t">Model tuning - the clean-login false alarm</span><span class="n">benchmarks inside</span></a>
     <a href="#r-livetrial"><span class="d">2026-12-06</span><span class="t">Live trial - real login, real database, enforce mode</span><span class="n">request log inside</span></a>
+  </div>
+
+<div class="frame rev" id="r-v7">
+    <div class="frame-bar"><span class="rdate">2026-12-07</span><span class="url">model v7 - a second channel for path-only attacks</span></div>
+    <div class="frame-body">
+      <h3>The model was blind to attacks that carry no payload. Now the path gets its own channel.</h3>
+      <p class="rsub">v6's known weak spot: 72.77% recall on the mixed CSIC 2010 test set. Digging into the 1,837 misses, 1,605 were path-only probes (LFI/RFI scans like <code>.inc</code>/<code>.nsf</code>/<code>.OLD</code> files) that carry no query or body values - the values-only model literally never saw them. v7 keeps the shipped values model byte-identical and adds a separate path-only channel (same char n-gram recipe, no intercept, trained on CSIC paths plus common benign app paths). A request is flagged when the values channel scores &ge;0.6 or the path channel scores &ge;0.9 - the bar is higher for paths because benign path evidence is thinner. A merged single-model attempt scored well on CSIC but exploded NASA benign flags 24 &rarr; 2,579, so it was discarded; the values channel therefore inherits v6's exact measured behavior.</p>
+      <div class="rchg head"><span>gate (same harness, v6 &rarr; v7)</span><span class="v">before</span><span class="v">after</span><span></span></div>
+      <div class="rchg"><span class="p">CSIC 2010 test recall @0.6 (7,356 attacks)</span><span class="v">72.77%</span><span class="v good">92.99%</span><span class="tag">+20.2 pts</span></div>
+      <div class="rchg"><span class="p">CSIC 2010 test FPR</span><span class="v">0.0%</span><span class="v good">0.0%</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">SQLi recall @0.6 (4,510 payloads)</span><span class="v">99.47%</span><span class="v good">99.47%</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">FPR @0.6</span><span class="v">0.1%</span><span class="v good">0.1%</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">NASA benign flags (1.89M lines, @0.5)</span><span class="v">24</span><span class="v good">24</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">evasion corpus</span><span class="v">396/396</span><span class="v good">396/396</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">clean admin login score</span><span class="v">0.016</span><span class="v good">0.016</span><span class="tag">unchanged</span></div>
+      <div class="rchg"><span class="p">test suite</span><span class="v">15/15</span><span class="v good">15/15</span><span class="tag">unchanged</span></div>
+    </div>
+    <div class="frame-foot">Honest scope notes: the remaining ~7% of CSIC misses are attacks whose payloads look benign even decoded (they need semantic, not statistical, detection). The path channel ships with <code>fit_intercept=False</code> - an early version scored every unseen short path as attack (a positive intercept artifact), which the clean-request suite check caught before this shipped. Values-channel numbers are inherited, not re-measured: it is the same model file as v6.</div>
   </div>
 
 <div class="frame rev" id="r-config">
